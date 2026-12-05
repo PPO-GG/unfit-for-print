@@ -108,3 +108,34 @@ describe("ReportViewer destructive actions", () => {
     ]);
   });
 });
+
+describe("ReportViewer player-written reports", () => {
+  const customReport = () => ({
+    id: "r9",
+    cardId: null,
+    cardType: "custom",
+    reason: "Offensive",
+    reportedBy: "u1",
+    createdAt: new Date().toISOString(),
+    cardText: "Written live",
+    cardPack: null,
+    cardActive: null,
+    cardPick: null,
+  });
+
+  it("labels the report, shows the text and offers only dismiss", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "/api/admin/reports" ? { reports: [customReport()] } : { success: true },
+    );
+    const wrapper = await mountViewer();
+    await wrapper.find(".report-row").trigger("click");
+
+    expect(wrapper.text()).toContain("Player-written");
+    expect(wrapper.text()).toContain("Written live");
+    const labels = wrapper.findAll("button").map((b) => b.text());
+    expect(labels).toContain("Dismiss Report");
+    for (const gone of ["Edit Card", "Deactivate", "Activate", "Delete Card"]) {
+      expect(labels).not.toContain(gone);
+    }
+  });
+});
