@@ -39,6 +39,7 @@ export interface LobbyInitPayload {
     lobbyName: string;
     roundEndCountdownDuration?: number;
     manualDraw?: boolean;
+    blankCards?: boolean;
     /**
      * Whether a join password is required. The password ITSELF is never in the
      * Y.Doc — it used to be, in plaintext, broadcast to every client. It now
@@ -127,6 +128,7 @@ export function useLobbyMutations(lobbyDoc: LobbyDocResult) {
         payload.settings.roundEndCountdownDuration ?? 5,
       );
       settings.set("manualDraw", payload.settings.manualDraw ?? false);
+      settings.set("blankCards", payload.settings.blankCards ?? false);
       settings.set(
         "hasPassword",
         JSON.stringify(payload.settings.hasPassword ?? false),
@@ -301,6 +303,8 @@ export function useLobbyMutations(lobbyDoc: LobbyDocResult) {
       }
       if (updates.manualDraw !== undefined)
         settings.set("manualDraw", updates.manualDraw);
+      if (updates.blankCards !== undefined)
+        settings.set("blankCards", updates.blankCards);
       // Only the flag, never the secret — see LobbyInitPayload.settings.
       if (updates.hasPassword !== undefined)
         settings.set("hasPassword", JSON.stringify(updates.hasPassword));
