@@ -10,7 +10,7 @@ import { useCardTexts } from "~/composables/useCardTexts";
 import { useCards } from "~/composables/useCards";
 import { useIssueReporter } from "~/composables/useIssueReporter";
 import { collectVisibleCardIds, withResolvedBlackText } from "~/utils/cardTexts";
-import { withCustomTexts } from "~/utils/customCards";
+import { clearCustomCards, withCustomTexts } from "~/utils/customCards";
 import { clearSubmissions } from "~/utils/submissions";
 import {
   buildWatchdogSnapshot,
@@ -958,6 +958,7 @@ export const useLobby = () => {
 
       // Reset submissions since hands have changed
       clearSubmissions(gs, lobbyDoc.getSubmissions());
+      clearCustomCards(lobbyDoc.getCustomCards());
     });
 
     return true;
