@@ -1,6 +1,7 @@
 import { useDb } from "~~/server/db/client";
 import { reports } from "~~/server/db/schema";
 import { CUSTOM_CARD_MAX_LENGTH, validateCardText } from "~~/server/utils/cardText";
+import { isCardId } from "~~/server/utils/cardIds";
 import { requireAuth } from "~~/server/utils/session";
 
 const MAX_LOBBY_CODE_LENGTH = 16;
@@ -14,6 +15,10 @@ export default defineEventHandler(async (event) => {
     lobbyCode?: string;
     reason: string;
   }>(event);
+
+  if (cardType !== "white" && cardType !== "black" && cardType !== "custom") {
+    throw createError({ statusCode: 400, message: "Unknown card type" });
+  }
 
   if (cardType === "custom") {
     // A written card has no row to point at, so a cardId can only be a mistake.
@@ -44,6 +49,9 @@ export default defineEventHandler(async (event) => {
     return created;
   }
 
+  if (!isCardId(cardId)) {
+    throw createError({ statusCode: 400, message: "A valid cardId is required" });
+  }
   const [created] = await useDb()
     .insert(reports)
     .values({ cardId, cardType, reason, reportedBy: userId })
