@@ -33,6 +33,12 @@ import {
   removeSubmission,
   writeSubmission,
 } from "~/utils/submissions";
+import {
+  isCustomCardId,
+  validateCustomText,
+  withoutCustomIds,
+  writeCustomCard,
+} from "~/utils/customCards";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -590,7 +596,7 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
   const playCard = (
     cardIds: CardId[],
     playerId?: PlayerId,
-    _custom?: CustomCardInput,
+    custom?: CustomCardInput,
   ): { success: boolean; reason?: string } => {
     const pid = playerId ?? myId();
     const ydoc = requireDoc();
@@ -606,8 +612,29 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
     if (state.skippedPlayers.includes(pid))
       return { success: false, reason: "Player is skipped" };
 
+    // Blank cards: a written card is a `custom:<uuid>` id in the play, with
+    // its text passed beside it. Off the custom path nothing below runs, so
+    // a game without the rule plays exactly as before.
+    const customIds = cardIds.filter(isCustomCardId);
+    let customText: string | null = null;
+    if (customIds.length > 0 || custom !== undefined) {
+      if (lobbyDoc.getSettings().get("blankCards") !== true)
+        return { success: false, reason: "Blank cards are off" };
+      if (customIds.length > 1)
+        return { success: false, reason: "Only one blank card per play" };
+      const checked = validateCustomText(custom?.text);
+      if (!custom || custom.id !== customIds[0] || !checked.ok)
+        return { success: false, reason: "Blank card text is invalid" };
+      if (lobbyDoc.getCustomCards().has(custom.id))
+        return { success: false, reason: "Blank card already used" };
+      if (cardIds.length !== (state.blackCard?.pick ?? 1))
+        return { success: false, reason: "Wrong number of cards" };
+      customText = checked.text;
+    }
+
+    const handIds = withoutCustomIds(cardIds);
     const hand = readHand(pid);
-    const hasAllCards = cardIds.every((id) => hand.includes(id));
+    const hasAllCards = handIds.every((id) => hand.includes(id));
     if (!hasAllCards) return { success: false, reason: "Cards not in hand" };
 
     ydoc.transact(() => {
@@ -615,9 +642,18 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       const hands = getHands();
       const submissionsMap = getSubmissions();
 
-      // Remove played cards from hand
-      const newHand = hand.filter((id) => !cardIds.includes(id));
+      // Remove played cards from hand. A written card was never in it.
+      const newHand = hand.filter((id) => !handIds.includes(id));
       hands.set(pid, JSON.stringify(newHand));
+
+      // The text goes in the same transaction as the play that holds its id,
+      // so no client can see one without the other.
+      if (custom && customText !== null) {
+        writeCustomCard(lobbyDoc.getCustomCards(), custom.id, {
+          text: customText,
+          authorId: pid,
+        });
+      }
 
       // Add submission. One key per player, so a second player submitting
       // before this update has reached them writes a different key instead of
