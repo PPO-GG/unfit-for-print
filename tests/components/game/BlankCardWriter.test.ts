@@ -9,8 +9,12 @@ Object.assign(globalThis, Vue);
     params ? `${key}|${JSON.stringify(params)}` : key,
 });
 // jsdom has no layout or ResizeObserver; the fit itself is tested elsewhere.
+const fitText = vi.hoisted(() => ({ calls: [] as unknown[][] }));
 vi.mock("~/composables/useFitText", () => ({
-  useFitText: () => ({ fontSize: ref(0), recalc: () => {} }),
+  useFitText: (...args: unknown[]) => {
+    fitText.calls.push(args);
+    return { fontSize: ref(0), recalc: () => {} };
+  },
 }));
 vi.unmock("vue");
 
@@ -82,6 +86,15 @@ describe("BlankCardWriter", () => {
     expect(area.attributes("maxlength")).toBe("100");
     expect(area.attributes("placeholder")).toBe("game.blank.placeholder");
     expect(document.activeElement).toBe(area.element);
+  });
+
+  // iOS Safari zooms the page when it focuses a field under 16px, and the
+  // viewport does not (and must not) forbid zooming.
+  it("never fits the text below 16px, so iOS does not zoom on focus", async () => {
+    fitText.calls.length = 0;
+    await setup();
+    const options = fitText.calls.at(-1)?.[3] as { minRem?: number };
+    expect(options.minRem).toBeGreaterThanOrEqual(1);
   });
 
   it("disables OK while the text is empty or only spaces", async () => {
