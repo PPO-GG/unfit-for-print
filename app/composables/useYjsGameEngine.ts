@@ -98,6 +98,13 @@ function writeBlackDeck(
   c.set("blackDeck", "[]");
 }
 
+/** The written text of a blank card, passed alongside the play that holds
+ *  its `custom:<uuid>` id. See ~/utils/customCards.ts. */
+export interface CustomCardInput {
+  id: string;
+  text: string;
+}
+
 // ─── Composable ─────────────────────────────────────────────────────────────
 
 export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
@@ -583,6 +590,7 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
   const playCard = (
     cardIds: CardId[],
     playerId?: PlayerId,
+    _custom?: CustomCardInput,
   ): { success: boolean; reason?: string } => {
     const pid = playerId ?? myId();
     const ydoc = requireDoc();
