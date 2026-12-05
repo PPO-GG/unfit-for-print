@@ -12,6 +12,7 @@
 
 import type { LobbyDocResult } from "~/composables/useLobbyDoc";
 import { clearSubmissions } from "~/utils/submissions";
+import { clearCustomCards } from "~/utils/customCards";
 import {
   chunkEntries,
   splitArrayChunks,
@@ -89,6 +90,7 @@ export function useLobbyMutations(lobbyDoc: LobbyDocResult) {
     getSettings,
     getGameState,
     getSubmissions,
+    getCustomCards,
     getCards,
     getHands,
     getPlayers,
@@ -141,6 +143,7 @@ export function useLobbyMutations(lobbyDoc: LobbyDocResult) {
       gameState.set("judgeId", null);
       gameState.set("blackCard", null);
       clearSubmissions(gameState, getSubmissions());
+      clearCustomCards(getCustomCards());
       gameState.set("scores", "{}");
       gameState.set("roundWinner", null);
       gameState.set("winningCards", "[]");
@@ -374,6 +377,7 @@ export function useLobbyMutations(lobbyDoc: LobbyDocResult) {
       gs.set("judgeId", payload.judgeId);
       gs.set("blackCard", JSON.stringify(payload.blackCard));
       clearSubmissions(gs, getSubmissions());
+      clearCustomCards(getCustomCards());
       gs.set("roundWinner", null);
       gs.set("winningCards", "[]");
       gs.set("roundEndStartTime", null);

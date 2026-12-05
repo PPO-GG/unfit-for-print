@@ -34,7 +34,9 @@ import {
   writeSubmission,
 } from "~/utils/submissions";
 import {
+  clearCustomCards,
   isCustomCardId,
+  removeCustomCardsBy,
   validateCustomText,
   withoutCustomIds,
   writeCustomCard,
@@ -741,10 +743,11 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       gs.set("winningCards", JSON.stringify(winningCards));
       gs.set("roundWinner", winnerId);
 
-      // Discard played white cards
+      // Discard played white cards. A written card has no deck to go back
+      // to; its text stays in customCards until the round is cleared.
       const discardWhite = [...cards.discardWhite];
       for (const cardIds of Object.values(state.submissions)) {
-        discardWhite.push(...cardIds);
+        discardWhite.push(...withoutCustomIds(cardIds));
       }
       c.set("discardWhite", JSON.stringify(discardWhite));
 
@@ -885,6 +888,7 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
 
       // Clear round state
       clearSubmissions(gs, getSubmissions());
+      clearCustomCards(lobbyDoc.getCustomCards());
       gs.set("roundWinner", null);
       gs.set("winningCards", "[]");
       gs.set("roundEndStartTime", null);
@@ -1024,14 +1028,16 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       const c = getCards();
       const handsMap = getHands();
 
-      // Give every submitted card back to the hand it came from.
+      // Give every submitted card back to the hand it came from. A written
+      // card was never in a hand, so it goes with the round instead.
       for (const [pid, cardIds] of Object.entries(state.submissions)) {
         const hand = safeParseJson<CardId[]>(handsMap.get(pid), []);
-        hand.push(...cardIds);
+        hand.push(...withoutCustomIds(cardIds));
         handsMap.set(pid, JSON.stringify(hand));
       }
 
       clearSubmissions(gs, getSubmissions());
+      clearCustomCards(lobbyDoc.getCustomCards());
       gs.set("revealedCards", "{}");
       gs.set("readAloudText", "");
 
@@ -1146,6 +1152,7 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       gs.set("judgeId", null);
       gs.set("blackCard", null);
       clearSubmissions(gs, getSubmissions());
+      clearCustomCards(lobbyDoc.getCustomCards());
       gs.set("scores", "{}");
       gs.set("roundWinner", null);
       gs.set("winningCards", "[]");
@@ -1222,6 +1229,7 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       // Remove leaving player from hands and submissions
       handsMap.delete(leavingUserId);
       removeSubmission(gs, getSubmissions(), leavingUserId);
+      removeCustomCardsBy(lobbyDoc.getCustomCards(), leavingUserId);
       const submissions = { ...state.submissions };
       delete submissions[leavingUserId];
 
@@ -1264,11 +1272,12 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
         // Discard all submitted white cards
         const discardWhite = [...cards.discardWhite];
         for (const submittedCards of Object.values(submissions)) {
-          discardWhite.push(...(submittedCards as string[]));
+          discardWhite.push(...withoutCustomIds(submittedCards as string[]));
         }
 
         // Reset submissions
         clearSubmissions(gs, getSubmissions());
+        clearCustomCards(lobbyDoc.getCustomCards());
 
         // Rotate judge — pick next in order
         const handPlayerIds = [...handsMap.keys()];
