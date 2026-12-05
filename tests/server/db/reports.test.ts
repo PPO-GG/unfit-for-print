@@ -205,6 +205,25 @@ describe("reports", () => {
       ).rejects.toMatchObject({ statusCode: 400 });
     });
 
+    it("rejects a white or black report without a usable card id", async () => {
+      for (const cardType of ["white", "black"]) {
+        await expect(
+          create({ cardType, reason: "r" }),
+        ).rejects.toMatchObject({ statusCode: 400 });
+        await expect(
+          create({ cardType, cardId: "not-a-uuid", reason: "r" }),
+        ).rejects.toMatchObject({ statusCode: 400 });
+      }
+      expect(await db.select().from(reports)).toHaveLength(0);
+    });
+
+    it("rejects an unknown card type", async () => {
+      await expect(
+        create({ cardType: "purple", cardId: "00000000-0000-4000-8000-000000000000", reason: "r" }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+      expect(await db.select().from(reports)).toHaveLength(0);
+    });
+
     it("still creates white and black reports with a card id", async () => {
       const [w] = await db.insert(whiteCards).values({ text: "w" }).returning();
       const [b] = await db.insert(blackCards).values({ text: "b?" }).returning();
