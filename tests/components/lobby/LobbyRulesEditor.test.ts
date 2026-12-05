@@ -40,7 +40,7 @@ const ROSTER = [
 ];
 
 const settings = {
-  maxPoints: 8, cardsPerPlayer: 10, maxPick: 3, manualDraw: false,
+  maxPoints: 8, cardsPerPlayer: 10, maxPick: 3, manualDraw: false, blankCards: false,
   hasPassword: false, lobbyName: "Test", isPrivate: false, cardPacks: [BASE, "Ghost"],
 } as any;
 
@@ -68,6 +68,25 @@ beforeEach(() => {
   load.mockClear();
   tiles.value = ROSTER;
   synced.value = true;
+});
+
+describe("LobbyRulesEditor — blank cards", () => {
+  const sw = (w: any) => w.findAll("button[role=switch]").find((b: any) => b.text().includes("lobby.editor.blank_cards"));
+
+  it("shows the switch off by default and turns the rule on when the host clicks it", async () => {
+    const w = mk();
+    await flushPromises();
+    updateSettings.mockClear();
+    expect(sw(w).attributes("aria-checked")).toBe("false");
+    await sw(w).trigger("click");
+    expect(updateSettings).toHaveBeenCalledWith({ blankCards: true });
+  });
+
+  it("disables the switch for a non-host", async () => {
+    const w = mk({ isHost: false });
+    await flushPromises();
+    expect(sw(w).attributes("disabled")).toBeDefined();
+  });
 });
 
 describe("LobbyRulesEditor — packs", () => {

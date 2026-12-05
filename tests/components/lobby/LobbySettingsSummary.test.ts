@@ -24,6 +24,19 @@ const settings = {
 
 const stubs = { UIcon: true };
 
+describe("LobbySettingsSummary — blank cards", () => {
+  it("shows Blank cards: On only when the rule is enabled", () => {
+    const off = mount(LobbySettingsSummary, { props: { settings, isHost: true }, global: { stubs } });
+    expect(off.text()).not.toContain("lobby.rules.blank_cards");
+    const on = mount(LobbySettingsSummary, {
+      props: { settings: { ...settings, blankCards: true }, isHost: true },
+      global: { stubs },
+    });
+    const row = on.findAll(".lss-kv").find((r) => r.text().includes("lobby.rules.blank_cards"));
+    expect(row!.get(".lss-v").text()).toBe("lobby.rules.on");
+  });
+});
+
 describe("LobbySettingsSummary — shuffle control", () => {
   it("emits shuffle when the host clicks it", async () => {
     const wrapper = mount(LobbySettingsSummary, {

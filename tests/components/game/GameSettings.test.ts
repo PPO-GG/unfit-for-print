@@ -67,6 +67,7 @@ function mountPanel(isEditable: boolean) {
         cardsPerPlayer: 10,
         maxPick: 3,
         manualDraw: false,
+        blankCards: false,
         isPrivate: false,
         lobbyName: "Test",
         // A pre-migration raw key alongside an id.
@@ -86,6 +87,24 @@ function mountPanel(isEditable: boolean) {
     },
   });
 }
+
+describe("GameSettings — blank cards", () => {
+  it("offers the switch to the host and saves it", async () => {
+    const wrapper = mountPanel(true);
+    await flushPromises();
+    const box = wrapper.findAll("ucheckbox-stub").find((c) => c.attributes("label") === "lobby.editor.blank_cards");
+    expect(box).toBeDefined();
+    await wrapper.get("form").trigger("submit");
+    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({ blankCards: false }));
+  });
+
+  it("shows the rule read-only to everyone else", async () => {
+    const wrapper = mountPanel(false);
+    await flushPromises();
+    const row = wrapper.findAll(".readonly-row").find((r) => r.get(".readonly-key").text() === "lobby.editor.blank_cards");
+    expect(row!.get(".readonly-val").text()).toBe("NO");
+  });
+});
 
 describe("GameSettings — card packs", () => {
   it("offers packs by id and upgrades a legacy key to its id in the select", async () => {
