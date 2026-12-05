@@ -93,8 +93,28 @@ describe("BlankCardWriter", () => {
   it("never fits the text below 16px, so iOS does not zoom on focus", async () => {
     fitText.calls.length = 0;
     await setup();
-    const options = fitText.calls.at(-1)?.[3] as { minRem?: number };
+    const options = fitText.calls.at(-1)?.[3] as {
+      minRem?: number;
+      remScale?: () => number;
+    };
     expect(options.minRem).toBeGreaterThanOrEqual(1);
+  });
+
+  // The 75% UI scale makes 1rem 12px, which would let iOS zoom again.
+  it("keeps the 16px floor when the UI scale shrinks the root font", async () => {
+    fitText.calls.length = 0;
+    document.documentElement.style.fontSize = "12px";
+    try {
+      await setup();
+      const options = fitText.calls.at(-1)?.[3] as {
+        minRem?: number;
+        remScale?: () => number;
+      };
+      const floorPx = (options.minRem ?? 0) * 12 * (options.remScale?.() ?? 1);
+      expect(floorPx).toBeGreaterThanOrEqual(16);
+    } finally {
+      document.documentElement.style.fontSize = "";
+    }
   });
 
   it("disables OK while the text is empty or only spaces", async () => {
