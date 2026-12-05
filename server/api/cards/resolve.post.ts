@@ -9,7 +9,8 @@
 // the N+1 pattern where every WhiteCard/BlackCard component individually
 // fetched its own text.
 //
-// Missing or invalid IDs are silently omitted from the response.
+// Missing or invalid IDs (including custom:<uuid> written cards, which are not
+// DB rows) are silently omitted from the response.
 //
 // `pack` (the pack's current name) and `packSeries` ride along so the card
 // footer can render a pack the way every other surface does (see
@@ -21,6 +22,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { useDb } from "~~/server/db/client";
 import { blackCards, cardPacks, whiteCards } from "~~/server/db/schema";
+import { cleanCardIds } from "~~/server/utils/cardIds";
 
 export default defineEventHandler(async (event) => {
   const { ids, type = "white" } = await readBody<{
@@ -31,10 +33,10 @@ export default defineEventHandler(async (event) => {
   if (!Array.isArray(ids)) {
     throw createError({ statusCode: 400, message: "ids must be an array" });
   }
-  const deduped = [...new Set(ids)];
-  if (deduped.length > 500) {
+  if (ids.length > 500) {
     throw createError({ statusCode: 400, message: "Too many ids (max 500)" });
   }
+  const deduped = cleanCardIds(ids);
   if (deduped.length === 0) return [];
 
   const db = useDb();
