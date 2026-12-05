@@ -10,6 +10,8 @@ import { CUSTOM_CARD_MAX_LENGTH } from "#shared/cardText";
 
 /** Show the counter once this many characters or fewer remain. */
 const COUNTER_FROM = 20;
+/** iOS Safari zooms the page when it focuses a field smaller than this. */
+const FIELD_MIN_PX = 16;
 
 const { t } = useI18n();
 const blank = useBlankCard();
@@ -20,7 +22,18 @@ const invalid = ref(false);
 const bodyEl = ref<HTMLElement | null>(null);
 const fieldEl = ref<HTMLTextAreaElement | null>(null);
 
-useFitText(bodyEl, fieldEl, text, { maxRatio: 0.16, maxRem: 1.6 });
+// Never below 16px, or iOS zooms on focus; the viewport must stay zoomable,
+// so the field keeps its size instead. remScale lifts the floor when a small
+// UI scale makes 1rem less than 16px. 100 characters still fit at 16px.
+function rootFontPx(): number {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize) || FIELD_MIN_PX;
+}
+useFitText(bodyEl, fieldEl, text, {
+  maxRatio: 0.16,
+  minRem: 1,
+  maxRem: 1.6,
+  remScale: () => Math.max(1, FIELD_MIN_PX / rootFontPx()),
+});
 
 const canCommit = computed(() => text.value.trim().length > 0);
 const remaining = computed(() => CUSTOM_CARD_MAX_LENGTH - text.value.length);
@@ -211,6 +224,8 @@ function onKeydown(e: KeyboardEvent) {
   background: transparent;
   color: inherit;
   caret-color: #c32c4c;
+  /* Before useFitText measures: at least 16px, or iOS zooms on focus. */
+  font-size: max(1rem, 16px);
   font-family: "Archivo Black", sans-serif;
   line-height: 1.08;
   letter-spacing: -0.015em;
