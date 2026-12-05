@@ -92,7 +92,7 @@ describe("GameSettings — blank cards", () => {
   it("offers the switch to the host and saves it", async () => {
     const wrapper = mountPanel(true);
     await flushPromises();
-    const box = wrapper.findAll("ucheckbox-stub").find((c) => c.attributes("label") === "lobby.editor.blank_cards");
+    const box = wrapper.findAll("u-checkbox-stub").find((c) => c.attributes("label") === "lobby.editor.blank_cards");
     expect(box).toBeDefined();
     await wrapper.get("form").trigger("submit");
     expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({ blankCards: false }));

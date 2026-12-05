@@ -14,6 +14,7 @@
         <div class="lhr-stat"><span class="lhr-stat-val">{{ settings.cardsPerPlayer }}</span><span class="lhr-stat-lbl">{{ t("lobby.rules.hand") }}</span></div>
         <div class="lhr-stat"><span class="lhr-stat-val">≤ {{ settings.maxPick }}</span><span class="lhr-stat-lbl">{{ t("lobby.rules.pick") }}</span></div>
         <div class="lhr-stat"><span class="lhr-stat-val">{{ settings.manualDraw ? t("lobby.rules.draw_manual") : t("lobby.rules.draw_auto") }}</span><span class="lhr-stat-lbl">{{ t("lobby.rules.draw") }}</span></div>
+        <div v-if="settings.blankCards" class="lhr-stat"><span class="lhr-stat-val">{{ t("lobby.rules.on") }}</span><span class="lhr-stat-lbl">{{ t("lobby.rules.blank_cards") }}</span></div>
       </div>
 
       <div v-if="settings.hasPassword || settings.isPrivate" class="lhr-flags">
