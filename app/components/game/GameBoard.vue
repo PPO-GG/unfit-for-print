@@ -26,6 +26,7 @@ import CornerControls from "~/components/game/CornerControls.vue";
 import GameEscMenu, { type EscMenuPlayerAction } from "~/components/game/GameEscMenu.vue";
 import GameChatOverlay from "~/components/game/GameChatOverlay.vue";
 import { gsap } from "gsap";
+import { provideBlankCard } from "~/composables/useBlankCard";
 
 const { t } = useI18n();
 const props = defineProps<{ lobby: Lobby; players: Player[] }>();
@@ -60,6 +61,13 @@ const { playSfx } = useSfx();
 const userStore = useUserStore();
 const myId = userStore.user?.id ?? "";
 const { notify } = useNotifications();
+
+// The blank card draft, shared with the hand and the writer below.
+const blank = provideBlankCard({
+  settings: lobbyReactive.settings,
+  gameState: state,
+  myId,
+});
 
 // ── TTS (read-aloud broadcast) ──────────────────────────────────
 const userPrefs = useUserPrefsStore();
@@ -248,8 +256,12 @@ const revealedCards = computed<Record<string, boolean>>(() => {
 });
 
 function handleCardSubmit(cardIds: string[]) {
-  const result = engine.playCard(cardIds);
-  if (!result.success) {
+  const custom = blank.customFor(cardIds);
+  const result = custom
+    ? engine.playCard(cardIds, undefined, custom)
+    : engine.playCard(cardIds);
+  if (result.success) blank.reset();
+  else {
     console.error("Failed to play card:", result.reason);
     notify({
       title: t("game.play_card_failed"),
