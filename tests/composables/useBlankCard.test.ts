@@ -17,7 +17,12 @@ type State = {
 };
 
 function setup(
-  opts: { blankCards?: boolean; state?: Partial<State>; myId?: string } = {},
+  opts: {
+    blankCards?: boolean;
+    state?: Partial<State>;
+    myId?: string;
+    isParticipant?: () => boolean;
+  } = {},
 ) {
   const settings = ref<{ blankCards?: boolean }>({
     blankCards: opts.blankCards ?? true,
@@ -44,6 +49,7 @@ function setup(
         settings,
         gameState,
         myId: opts.myId ?? "me",
+        isParticipant: opts.isParticipant,
       });
       return () => h(Child);
     },
@@ -93,6 +99,15 @@ describe("useBlankCard — enabled", () => {
   it("is false when skipped", () => {
     const { api } = setup({ state: { skippedPlayers: ["me"] } });
     expect(api.enabled.value).toBe(false);
+  });
+
+  it("spectator gets no blank", () => {
+    const participant = ref(false);
+    const { api } = setup({ isParticipant: () => participant.value });
+    expect(api.enabled.value).toBe(false);
+    expect(api.handWithBlank(["a"])).toEqual(["a"]);
+    participant.value = true;
+    expect(api.enabled.value).toBe(true);
   });
 
   it("is false outside submitting", () => {

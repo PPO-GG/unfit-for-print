@@ -49,6 +49,8 @@ export interface BlankCardSource {
     >
   >;
   myId: string;
+  /** False for a spectator, who has no hand to add a blank to. Missing = true. */
+  isParticipant?: () => boolean;
 }
 
 export const BLANK_CARD_KEY: InjectionKey<BlankCardApi> = Symbol("blankCard");
