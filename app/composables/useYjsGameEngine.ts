@@ -856,6 +856,28 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       writeBlackDeck(c, draw.blackDeck);
       c.set("discardBlack", JSON.stringify(draw.discardBlack));
 
+      // An old client in the same game can leave a written card's id in a
+      // hand or the piles; it has no row to resolve, so drop it everywhere
+      // before topping up (and so hands refill to size).
+      c.set(
+        "discardWhite",
+        JSON.stringify(
+          withoutCustomIds(safeParseJson<CardId[]>(c.get("discardWhite"), [])),
+        ),
+      );
+      c.set(
+        "whiteDeck",
+        JSON.stringify(
+          withoutCustomIds(safeParseJson<CardId[]>(c.get("whiteDeck"), [])),
+        ),
+      );
+      for (const [playerId, rawHand] of handsMap.entries()) {
+        const hand = safeParseJson<CardId[]>(rawHand, []);
+        const clean = withoutCustomIds(hand);
+        if (clean.length !== hand.length)
+          handsMap.set(playerId, JSON.stringify(clean));
+      }
+
       // Refill player hands (draw from deck only — no discard recycling).
       // IMPORTANT: Read whiteDeck fresh from the Y.Doc *inside* this transaction
       // so we always operate on the current committed deck state. Reading from the

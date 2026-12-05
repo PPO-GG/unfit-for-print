@@ -21,7 +21,7 @@ import { gsap } from "gsap";
 import type { CardTexts } from "~/types/gamecards";
 import BlankHandCard from "~/components/game/BlankHandCard.vue";
 import { useBlankCard } from "~/composables/useBlankCard";
-import { BLANK_SLOT_ID, isCustomCardId } from "~/utils/customCards";
+import { BLANK_SLOT_ID, withoutCustomIds } from "~/utils/customCards";
 
 // Module-level: survives component destroy/recreate (v-if toggle between rounds)
 // Stored on window to also survive HMR module re-evaluation during development.
@@ -57,13 +57,17 @@ const emit = defineEmits<{
 
 // The hand plus this round's blank card, when the Blank cards rule gives one.
 const blank = useBlankCard();
+// A custom id other than this round's blank is a leftover from an old client.
+const baseCards = computed(() =>
+  blank ? withoutCustomIds(props.cards) : props.cards,
+);
 const handCards = computed(() =>
-  blank ? blank.handWithBlank(props.cards) : props.cards,
+  blank ? blank.handWithBlank(baseCards.value) : props.cards,
 );
 const draftText = computed(() => blank?.draft.value?.text);
-/** The blank slot, empty or written. A hand never holds a custom id otherwise. */
+/** The blank slot, empty or written: the slot id or the current draft id. */
 function isBlankCard(id: string): boolean {
-  return id === BLANK_SLOT_ID || isCustomCardId(id);
+  return id === BLANK_SLOT_ID || (!!id && id === blank?.draft.value?.id);
 }
 /** Writing on the blank swaps its id; the fan must not treat that as a new hand. */
 function handKey(ids: string[]): string {

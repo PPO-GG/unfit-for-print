@@ -91,6 +91,8 @@ function cancel() {
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === "Enter" && !e.shiftKey) {
+    // The Enter that confirms an IME candidate is not a submit.
+    if (e.isComposing || e.keyCode === 229) return;
     e.preventDefault();
     commit();
   } else if (e.key === "Escape") {

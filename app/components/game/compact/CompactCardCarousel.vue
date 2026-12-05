@@ -2,7 +2,7 @@
 import type { CardTexts } from "~/types/gamecards";
 import BlankHandCard from "~/components/game/BlankHandCard.vue";
 import { useBlankCard } from "~/composables/useBlankCard";
-import { BLANK_SLOT_ID, isCustomCardId } from "~/utils/customCards";
+import { BLANK_SLOT_ID, withoutCustomIds } from "~/utils/customCards";
 
 interface Slide {
   key: string;
@@ -66,12 +66,15 @@ const blank = useBlankCard();
 const withBlank = computed(
   () => !!blank && props.mode === "select" && props.interactive,
 );
+// A custom id other than this round's blank is a leftover from an old client.
 const handCards = computed(() =>
-  withBlank.value && blank ? blank.handWithBlank(props.cards) : props.cards,
+  withBlank.value && blank
+    ? blank.handWithBlank(withoutCustomIds(props.cards))
+    : props.cards,
 );
 const draftText = computed(() => blank?.draft.value?.text);
 function isBlankCard(id: string): boolean {
-  return withBlank.value && (id === BLANK_SLOT_ID || isCustomCardId(id));
+  return withBlank.value && (id === BLANK_SLOT_ID || (!!id && id === blank?.draft.value?.id));
 }
 
 // Committing a draft selects it; dropping or replacing it deselects the old

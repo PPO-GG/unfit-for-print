@@ -75,7 +75,14 @@ export function provideBlankCard(src: BlankCardSource): BlankCardApi {
     draft.value = null;
     writerOpen.value = false;
   }
-  watch(() => src.gameState.value?.phase, reset);
+  // Only a real move between two defined phases resets; a reconnect can show
+  // the phase as missing for a moment, and that must not cost the draft.
+  watch(
+    () => src.gameState.value?.phase,
+    (next, prev) => {
+      if (next && prev && next !== prev) reset();
+    },
+  );
   // A skip swaps the prompt without a phase change.
   watch(
     () => src.gameState.value?.promptSerial,
@@ -103,6 +110,7 @@ export function provideBlankCard(src: BlankCardSource): BlankCardApi {
       writerOpen.value = true;
     },
     commit: (text) => {
+      if (!enabled.value) return { ok: false, reason: "disabled" };
       const result = validateCustomText(text);
       if (!result.ok) return { ok: false, reason: result.reason };
       draft.value = { id: draft.value?.id ?? newCustomCardId(), text: result.text };
