@@ -487,6 +487,32 @@ describe("blank card lifecycle", () => {
     expect(customIn(cardsList(stub, "whiteDeck"))).toEqual([]);
   });
 
+  it("nextRound leaves the decks unwritten when nothing was stripped", () => {
+    const { stub } = setup();
+    stub.getSettings().set("manualDraw", true);
+    // No written card is played, so no custom id exists anywhere.
+    engineFor(stub, "p-2").playCard(["p-2-c0"], "p-2");
+    engineFor(stub, "p-3").playCard(["p-3-c0"], "p-3");
+    vi.advanceTimersByTime(1_000);
+    expect(engineFor(stub, "judge-1").selectWinner("p-2").success).toBe(true);
+
+    // manualDraw skips the refill, so top the hands up by hand.
+    for (const id of PLAYERS) {
+      stub
+        .getHands()
+        .set(id, JSON.stringify(Array.from({ length: 10 }, (_, i) => `${id}-k${i}`)));
+    }
+
+    const changed: string[] = [];
+    stub.getCards().observe((event) => {
+      for (const key of event.keysChanged) changed.push(key);
+    });
+
+    expect(engineFor(stub, "judge-1").nextRound()).toEqual({ success: true });
+
+    expect(changed).not.toContain("whiteDeck");
+  });
+
   it("resetGame clears written cards", () => {
     const { stub } = setup();
     toRoundEnd(stub);
