@@ -17,6 +17,7 @@ vi.mock("~/composables/useNotifications", () => ({
 }));
 
 import ReportViewer from "~/components/admin/ReportViewer.vue";
+import en from "../../i18n/locales/en.json";
 
 const stubs = {
   UBadge: { template: "<span><slot /></span>" },
@@ -47,7 +48,9 @@ const button = (wrapper: ReturnType<typeof mount>, text: string) =>
   wrapper.findAll("button").find((b) => b.text() === text)!;
 
 async function mountViewer() {
-  const wrapper = mount(ReportViewer, { global: { stubs } });
+  const wrapper = mount(ReportViewer, {
+    global: { stubs, mocks: { $t: (k: string) => (en as Record<string, string>)[k] ?? k } },
+  });
   await flushPromises();
   return wrapper;
 }
