@@ -143,6 +143,12 @@ describe("useBlankCard — hand and draft", () => {
     });
   });
 
+  it("commit is a no-op while the blank is not enabled", () => {
+    const { api } = setup({ blankCards: false });
+    expect(api.commit("hello").ok).toBe(false);
+    expect(api.draft.value).toBeNull();
+  });
+
   it("commit rejects empty text and makes no draft", () => {
     const { api } = setup();
     const result = api.commit("");
@@ -215,6 +221,25 @@ describe("useBlankCard — reset", () => {
     };
     await nextTick();
     expect(api.draft.value?.text).toBe("x");
+  });
+
+  it("keeps the draft through a transient missing phase (reconnect)", async () => {
+    const { api, gameState } = setup();
+    api.commit("kept");
+    const before = gameState.value;
+    gameState.value = undefined as any;
+    await nextTick();
+    gameState.value = before;
+    await nextTick();
+    expect(api.draft.value?.text).toBe("kept");
+  });
+
+  it("still drops the draft on a real change between defined phases", async () => {
+    const { api, gameState } = setup();
+    api.commit("gone");
+    gameState.value = { ...gameState.value, phase: "judging" };
+    await nextTick();
+    expect(api.draft.value).toBeNull();
   });
 
   it("reset drops the draft", () => {

@@ -144,6 +144,17 @@ describe("BlankCardWriter", () => {
     expect(api.draft.value?.text).toBe("Unsupervised brunch");
   });
 
+  it("does not commit on the Enter that confirms an IME composition", async () => {
+    const { api, wrapper } = await setup();
+    const area = wrapper.get("textarea");
+    await area.setValue("nihongo");
+    await area.trigger("keydown", { key: "Enter", isComposing: true });
+    expect(api.draft.value).toBeNull();
+    await area.trigger("keydown", { key: "Enter", keyCode: 229 });
+    expect(api.draft.value).toBeNull();
+    expect(api.writerOpen.value).toBe(true);
+  });
+
   it("cancels on Escape", async () => {
     const { api, wrapper } = await setup();
     await wrapper.get("textarea").setValue("Nope");

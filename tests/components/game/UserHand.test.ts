@@ -148,7 +148,7 @@ describe("UserHand.vue", () => {
     const stubs = { WhiteCard: true, UButton: true, Icon: true };
 
     function mountWithBlank(
-      opts: { blankCards?: boolean; cardsToSelect?: number } = {},
+      opts: { blankCards?: boolean; cardsToSelect?: number; cards?: string[] } = {},
     ) {
       let api!: BlankCardApi;
       const settings = ref({ blankCards: opts.blankCards ?? true });
@@ -161,7 +161,7 @@ describe("UserHand.vue", () => {
           });
           return () =>
             h(UserHand, {
-              cards: ["c1", "c2", "c3"],
+              cards: opts.cards ?? ["c1", "c2", "c3"],
               cardsToSelect: opts.cardsToSelect ?? 2,
             });
         },
@@ -177,6 +177,12 @@ describe("UserHand.vue", () => {
       expect(host.findAll(".hand-card").length).toBe(4);
       expect(host.findAllComponents(BlankHandCard).length).toBe(1);
       expect(blankEl(host).findComponent(BlankHandCard).exists()).toBe(true);
+    });
+
+    it("hides a stray custom id an old client left in the hand", () => {
+      const { host } = mountWithBlank({ cards: ["c1", "custom:stray", "c2"] });
+      expect(host.findAll(".hand-card").length).toBe(3);
+      expect(host.findAllComponents(BlankHandCard).length).toBe(1);
     });
 
     it("opens the writer when the empty blank is tapped, and does not select it", async () => {

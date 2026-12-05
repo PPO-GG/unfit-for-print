@@ -464,6 +464,29 @@ describe("blank card lifecycle", () => {
     for (const id of PLAYERS) expect(customIn(hand(stub, id))).toEqual([]);
   });
 
+  it("nextRound strips stray custom ids an old client left behind", () => {
+    const { stub } = setup();
+    toRoundEnd(stub);
+    const STRAY = "custom:99999999-9999-4999-8999-999999999999";
+    stub
+      .getHands()
+      .set(
+        "p-3",
+        JSON.stringify([...Array.from({ length: 9 }, (_, i) => `p-3-k${i}`), STRAY]),
+      );
+    stub.getCards().set("discardWhite", JSON.stringify(["d1", STRAY]));
+    stub
+      .getCards()
+      .set("whiteDeck", JSON.stringify([STRAY, "x1", "x2", "x3", "x4"]));
+
+    expect(engineFor(stub, "judge-1").nextRound()).toEqual({ success: true });
+
+    expect(customIn(hand(stub, "p-3"))).toEqual([]);
+    expect(hand(stub, "p-3")).toHaveLength(10);
+    expect(customIn(cardsList(stub, "discardWhite"))).toEqual([]);
+    expect(customIn(cardsList(stub, "whiteDeck"))).toEqual([]);
+  });
+
   it("resetGame clears written cards", () => {
     const { stub } = setup();
     toRoundEnd(stub);

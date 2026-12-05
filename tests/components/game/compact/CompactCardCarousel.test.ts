@@ -156,7 +156,12 @@ describe("CompactCardCarousel — judge", () => {
 
 describe("CompactCardCarousel — blank card", () => {
   function mountWithBlank(
-    opts: { blankCards?: boolean; selected?: string[]; interactive?: boolean } = {},
+    opts: {
+      blankCards?: boolean;
+      selected?: string[];
+      interactive?: boolean;
+      cards?: string[];
+    } = {},
   ) {
     let api!: BlankCardApi;
     const selected = Vue.ref<string[]>(opts.selected ?? []);
@@ -176,7 +181,7 @@ describe("CompactCardCarousel — blank card", () => {
           Vue.h(CompactCardCarousel, {
             mode: "select",
             cardTexts: texts,
-            cards: ["w1", "w2"],
+            cards: opts.cards ?? ["w1", "w2"],
             selected: selected.value,
             showOrder: true,
             interactive: opts.interactive ?? true,
@@ -195,6 +200,12 @@ describe("CompactCardCarousel — blank card", () => {
     expect(host.findAll("[data-slide]")).toHaveLength(3);
     expect(host.findAllComponents(BlankHandCard)).toHaveLength(1);
     expect(lastSlide(host).attributes("data-slide")).toBe(BLANK_SLOT_ID);
+  });
+
+  it("hides a stray custom id an old client left in the hand", () => {
+    const { host } = mountWithBlank({ cards: ["w1", "custom:stray", "w2"] });
+    expect(host.findAll("[data-slide]")).toHaveLength(3);
+    expect(host.findAllComponents(BlankHandCard)).toHaveLength(1);
   });
 
   it("adds no blank to a read-only carousel", () => {
