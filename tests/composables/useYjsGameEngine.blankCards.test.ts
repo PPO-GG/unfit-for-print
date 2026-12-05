@@ -370,3 +370,146 @@ describe("blank cards off — parity", () => {
     expect(stub.getCustomCards().size).toBe(0);
   });
 });
+
+describe("blank card lifecycle", () => {
+  const TEXT = { text: "hello", authorId: "p-2" };
+
+  function cardsList(stub: LobbyDocResult, key: string): string[] {
+    return JSON.parse(stub.getCards().get(key) as string) as string[];
+  }
+
+  function customIn(ids: string[]): string[] {
+    return ids.filter((id) => id.startsWith("custom:"));
+  }
+
+  /** Adds a fourth player, so one leaving still leaves enough to play. */
+  function addFourthPlayer(stub: LobbyDocResult) {
+    stub
+      .getPlayers()
+      .set("p-4", JSON.stringify({ userId: "p-4", name: "p-4", playerType: "player" }));
+    stub
+      .getHands()
+      .set("p-4", JSON.stringify(Array.from({ length: 10 }, (_, i) => `p-4-c${i}`)));
+    stub
+      .getGameState()
+      .set("playerOrder", JSON.stringify([...PLAYERS, "p-4"]));
+  }
+
+  /** p-2 plays a written card, p-3 a printed one, then the round settles. */
+  function toJudging(stub: LobbyDocResult) {
+    engineFor(stub, "p-2").playCard([CID], "p-2", { id: CID, text: "hello" });
+    engineFor(stub, "p-3").playCard(["p-3-c0"], "p-3");
+    vi.advanceTimersByTime(1_000);
+    expect(stub.getGameState().get("phase")).toBe("judging");
+  }
+
+  function toRoundEnd(stub: LobbyDocResult) {
+    toJudging(stub);
+    const result = engineFor(stub, "judge-1").selectWinner("p-2");
+    expect(result.success).toBe(true);
+  }
+
+  it("selectWinner keeps the written card out of the discard pile", () => {
+    const { stub } = setup();
+    toRoundEnd(stub);
+
+    const discard = cardsList(stub, "discardWhite");
+    expect(customIn(discard)).toEqual([]);
+    expect(discard).toContain("p-3-c0");
+    expect(
+      JSON.parse(stub.getGameState().get("winningCards") as string),
+    ).toEqual([CID]);
+  });
+
+  it("judge leaving mid-round clears written cards", () => {
+    const { stub } = setup();
+    addFourthPlayer(stub);
+    engineFor(stub, "p-2").playCard([CID], "p-2", { id: CID, text: "hello" });
+    engineFor(stub, "p-3").playCard(["p-3-c0"], "p-3");
+
+    engineFor(stub, "p-2").handlePlayerLeave("judge-1");
+
+    expect(customIn(cardsList(stub, "discardWhite"))).toEqual([]);
+    expect(cardsList(stub, "discardWhite")).toContain("p-3-c0");
+    expect(stub.getCustomCards().size).toBe(0);
+  });
+
+  it("skipBlackCard returns printed cards but not the written one", () => {
+    const { stub } = setup({ pick: 2 });
+    stub.getCards().set("blackDeck", JSON.stringify(["black-2"]));
+    engineFor(stub, "p-2").playCard(["p-2-c0", CID], "p-2", {
+      id: CID,
+      text: "hello",
+    });
+
+    const result = engineFor(stub, "judge-1").skipBlackCard();
+
+    expect(result).toEqual({ success: true });
+    expect(hand(stub, "p-2")).toHaveLength(10);
+    expect(hand(stub, "p-2")).toContain("p-2-c0");
+    expect(customIn(hand(stub, "p-2"))).toEqual([]);
+    expect(stub.getCustomCards().size).toBe(0);
+  });
+
+  it("nextRound clears written cards and leaks no custom id", () => {
+    const { stub } = setup();
+    toRoundEnd(stub);
+    expect(readCustomCards(stub.getCustomCards())[CID]).toEqual(TEXT);
+
+    expect(engineFor(stub, "judge-1").nextRound()).toEqual({ success: true });
+
+    expect(stub.getCustomCards().size).toBe(0);
+    expect(customIn(cardsList(stub, "whiteDeck"))).toEqual([]);
+    expect(customIn(cardsList(stub, "discardWhite"))).toEqual([]);
+    for (const id of PLAYERS) expect(customIn(hand(stub, id))).toEqual([]);
+  });
+
+  it("resetGame clears written cards", () => {
+    const { stub } = setup();
+    toRoundEnd(stub);
+
+    engineFor(stub, "judge-1").resetGame();
+
+    expect(stub.getCustomCards().size).toBe(0);
+  });
+
+  // Return to lobby is resetGame (useAutoReturn, useLobby.resetGameState).
+  // markReturnedToLobby only flags one player: the others still see the
+  // game-over screen, so the winning text must stay until the reset.
+  it("return to lobby keeps the text until the reset, then clears it", () => {
+    const { stub } = setup();
+    stub.getSettings().set("maxPoints", 1);
+    toRoundEnd(stub);
+    const engine = engineFor(stub, "judge-1");
+
+    engine.markReturnedToLobby("p-2");
+    expect(readCustomCards(stub.getCustomCards())[CID]).toEqual(TEXT);
+
+    engine.resetGame();
+    expect(stub.getCustomCards().size).toBe(0);
+  });
+
+  it("game end keeps the winning text", () => {
+    const { stub } = setup();
+    stub.getSettings().set("maxPoints", 1);
+
+    toRoundEnd(stub);
+
+    expect(stub.getGameState().get("phase")).toBe("complete");
+    expect(readCustomCards(stub.getCustomCards())[CID]).toEqual(TEXT);
+  });
+
+  it("player leave removes their custom entry", () => {
+    const { stub } = setup();
+    addFourthPlayer(stub);
+    engineFor(stub, "p-2").playCard([CID], "p-2", { id: CID, text: "hello" });
+    engineFor(stub, "p-3").playCard([CID2], "p-3", { id: CID2, text: "two" });
+
+    engineFor(stub, "judge-1").handlePlayerLeave("p-2");
+
+    expect(readSubs(stub)["p-2"]).toBeUndefined();
+    expect(readCustomCards(stub.getCustomCards())).toEqual({
+      [CID2]: { text: "two", authorId: "p-3" },
+    });
+  });
+});

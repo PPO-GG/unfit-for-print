@@ -204,6 +204,17 @@ describe("useLobbyMutations.startGame card payload", () => {
     expect(stub.getGameState().get("gameId")).toMatch(UUID_V4);
   });
 
+  it("clears the last game's written cards", () => {
+    const stub = makeStubDoc();
+    stub
+      .getCustomCards()
+      .set("custom:x", JSON.stringify({ text: "old", authorId: "p1" }));
+
+    useLobbyMutations(stub).startGame(basePayload as any);
+
+    expect(stub.getCustomCards().size).toBe(0);
+  });
+
   it("gives a rematch a fresh gameId", () => {
     const stub = makeStubDoc();
     const mutations = useLobbyMutations(stub);
@@ -294,6 +305,15 @@ describe("useLobbyMutations blankCards setting", () => {
     const stub = makeStubDoc();
     useLobbyMutations(stub).initializeLobby(payload(true));
     expect(stub.getSettings().get("blankCards")).toBe(true);
+  });
+
+  it("initializeLobby clears written cards", () => {
+    const stub = makeStubDoc();
+    stub
+      .getCustomCards()
+      .set("custom:x", JSON.stringify({ text: "old", authorId: "h" }));
+    useLobbyMutations(stub).initializeLobby(payload());
+    expect(stub.getCustomCards().size).toBe(0);
   });
 
   it("updateSettings sets blankCards and leaves it alone when absent", () => {
