@@ -10,6 +10,7 @@ import { useCardTexts } from "~/composables/useCardTexts";
 import { useCards } from "~/composables/useCards";
 import { useIssueReporter } from "~/composables/useIssueReporter";
 import { collectVisibleCardIds, withResolvedBlackText } from "~/utils/cardTexts";
+import { withCustomTexts } from "~/utils/customCards";
 import { clearSubmissions } from "~/utils/submissions";
 import {
   buildWatchdogSnapshot,
@@ -34,7 +35,7 @@ export const useLobby = () => {
   // `cardTexts` here means every consumer of useLobby().reactive.cardTexts
   // (GameBoard, and through it GameTable/UserHand/CompactGameLayout) gets
   // resolution for free, with no prop changes.
-  const { cardTexts } = useCardTexts(
+  const { cardTexts: resolvedTexts } = useCardTexts(
     lobbyDoc,
     computed(() =>
       collectVisibleCardIds(baseReactive.gameState.value, baseReactive.myHand.value),
@@ -43,6 +44,12 @@ export const useLobby = () => {
       const id = baseReactive.gameState.value?.blackCard?.id;
       return id ? [id] : [];
     }),
+  );
+
+  // Written (blank) card texts live in the round-scoped customCards map; lay
+  // them over the resolved texts so components read both from one place.
+  const cardTexts = computed(() =>
+    withCustomTexts(resolvedTexts.value, baseReactive.customCards.value ?? {}),
   );
 
   // Components still read `blackCard.text`; the doc no longer carries it, so
