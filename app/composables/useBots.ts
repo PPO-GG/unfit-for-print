@@ -15,6 +15,7 @@ import {
 import type { Lobby } from "~/types/lobby";
 import type { Player } from "~/types/player";
 import type { GameState } from "~/types/game";
+import { isCustomCardId } from "~/utils/customCards";
 
 const MAX_BOTS = 5;
 
@@ -460,13 +461,26 @@ export function useBots(
         // Ask now, while the reveals play, so the answer is in by the time the
         // bot has "thought" about it. winnerIndex refers to this order.
         const submitterOrder = Object.keys(state.submissions || {});
+        // Written cards have no database row, so they travel as their text.
+        // A written id with no text yet cannot be read: skip the request and
+        // let the judge pick at random.
+        const written = reactive.customCards?.value ?? {};
+        let unreadable = false;
+        const judgeSubmissions = submitterOrder.map((id) =>
+          (state.submissions[id] ?? []).map((cardId) => {
+            if (!isCustomCardId(cardId)) return cardId;
+            const text = written[cardId]?.text;
+            if (!text) unreadable = true;
+            return { customText: text ?? "" };
+          }),
+        );
         const decision: Promise<{ winnerIndex: number | null } | null> =
-          state.blackCard?.id && submitterOrder.length > 0
+          state.blackCard?.id && submitterOrder.length > 0 && !unreadable
             ? requestDecision<{ winnerIndex: number | null }>({
                 mode: "judge",
                 blackCardId: state.blackCard.id,
                 botUserId: judgeBot.userId,
-                submissions: submitterOrder.map((id) => state.submissions[id] ?? []),
+                submissions: judgeSubmissions,
               })
             : Promise.resolve(null);
 

@@ -269,7 +269,7 @@ describe("POST /api/bot/decide — judge", () => {
     expect(res).toEqual({ winnerIndex: 1 });
     expect(jevChoose.mock.calls[0]![2]).toEqual({
       s0: "Why [Alpha]?",
-      s1: "Why [Written.]?",
+      s1: "Why [Written]?",
     });
   });
 

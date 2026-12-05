@@ -12,6 +12,7 @@
 // (spike, 2026-10-05).
 
 import { and, eq, inArray } from "drizzle-orm";
+import { CUSTOM_CARD_MAX_LENGTH, validateCardText } from "#shared/cardText";
 import { useDb } from "~~/server/db/client";
 import { blackCards, players, whiteCards } from "~~/server/db/schema";
 import {
@@ -58,6 +59,23 @@ const isIdList = (value: unknown, max: number): value is string[] =>
   value.length <= max &&
   value.every(isCardId);
 
+// A judge-mode slot is a card id, or a written card sent as its text.
+type Slot = string | { customText: string };
+
+const isSlot = (value: unknown): value is Slot => {
+  if (isCardId(value)) return true;
+  if (typeof value !== "object" || value === null) return false;
+  const text = (value as { customText?: unknown }).customText;
+  return typeof text === "string" && validateCardText(text, CUSTOM_CARD_MAX_LENGTH).ok;
+};
+
+const isSlotList = (value: unknown, max: number): value is Slot[] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.length <= max &&
+  value.every(isSlot) &&
+  value.filter((slot) => typeof slot !== "string").length <= 1;
+
 export default defineEventHandler(async (event) => {
   const body = ((await readBody<DecideBody>(event)) ?? {}) as DecideBody;
   const { lobbyId, mode, blackCardId, botUserId } = body;
@@ -70,7 +88,7 @@ export default defineEventHandler(async (event) => {
   if (!isCardId(botUserId)) throw badRequest("botUserId is required");
 
   let hand: string[] = [];
-  let submissions: string[][] = [];
+  let submissions: Slot[][] = [];
   if (mode === "play") {
     if (!isIdList(body.hand, MAX_HAND)) {
       throw badRequest(`hand must be 1-${MAX_HAND} card ids`);
@@ -82,13 +100,13 @@ export default defineEventHandler(async (event) => {
       !Array.isArray(raw) ||
       raw.length === 0 ||
       raw.length > MAX_SUBMISSIONS ||
-      !raw.every((s) => isIdList(s, MAX_CARDS_PER_SUBMISSION))
+      !raw.every((s) => isSlotList(s, MAX_CARDS_PER_SUBMISSION))
     ) {
       throw badRequest(
-        `submissions must be 1-${MAX_SUBMISSIONS} lists of 1-${MAX_CARDS_PER_SUBMISSION} card ids`,
+        `submissions must be 1-${MAX_SUBMISSIONS} lists of 1-${MAX_CARDS_PER_SUBMISSION} card ids or written cards`,
       );
     }
-    submissions = raw as string[][];
+    submissions = raw as Slot[][];
   }
 
   await requirePlayerInLobby(event, lobbyId);
@@ -135,7 +153,10 @@ export default defineEventHandler(async (event) => {
   // Narrowing does not reach into the callbacks below, so hold the text here.
   const blackText = black.text;
 
-  const ids = mode === "play" ? hand : [...new Set(submissions.flat())];
+  const ids =
+    mode === "play"
+      ? hand
+      : [...new Set(submissions.flat().filter((s): s is string => typeof s === "string"))];
   const rows = await db
     .select({ id: whiteCards.id, text: whiteCards.text })
     .from(whiteCards)
@@ -151,7 +172,12 @@ export default defineEventHandler(async (event) => {
       const criteria = Object.fromEntries(
         submissions.map((cards, i) => [
           `s${i}`,
-          fillPrompt(blackText, cards.map((id) => texts.get(id)!)),
+          fillPrompt(
+            blackText,
+            cards.map((slot) =>
+              typeof slot === "string" ? texts.get(slot)! : slot.customText,
+            ),
+          ),
         ]),
       );
       const probs = await jevChoose(state, judgeInstructions(persona), criteria);
