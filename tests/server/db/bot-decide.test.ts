@@ -255,6 +255,49 @@ describe("POST /api/bot/decide — judge", () => {
     expect(criteria).toEqual({ s0: "[Alpha] + [Bravo]", s1: "[Charlie] + [Delta]" });
   });
 
+  it("reads a written card sent inline", async () => {
+    const black = await blackCard("Why _?", 1);
+    prefer(() => "s1");
+
+    const res = await decide({
+      lobbyId,
+      mode: "judge",
+      blackCardId: black,
+      submissions: [[hand[0]], [{ customText: "Written." }]],
+    });
+
+    expect(res).toEqual({ winnerIndex: 1 });
+    expect(jevChoose.mock.calls[0]![2]).toEqual({
+      s0: "Why [Alpha]?",
+      s1: "Why [Written]?",
+    });
+  });
+
+  it.each([
+    ["two written cards in one submission", [[{ customText: "A" }, { customText: "B" }]]],
+    ["text over 100 characters", [[{ customText: "x".repeat(101) }]]],
+    ["markup in the text", [[{ customText: "<b>hi</b>" }]]],
+    ["an empty text", [[{ customText: "   " }]]],
+  ])("rejects %s", async (_name, submissions) => {
+    const black = await blackCard("_ + _", 2);
+    await expect(
+      decide({ lobbyId, mode: "judge", blackCardId: black, submissions }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(jevChoose).not.toHaveBeenCalled();
+  });
+
+  it("rejects a written card in play mode", async () => {
+    const black = await blackCard("Why _?", 1);
+    await expect(
+      decide({
+        lobbyId,
+        mode: "play",
+        blackCardId: black,
+        hand: [hand[0], { customText: "Written." }],
+      }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
   it("returns null when Jev throws", async () => {
     const black = await blackCard("Why _?", 1);
     jevChoose.mockRejectedValue(new Error("timeout"));

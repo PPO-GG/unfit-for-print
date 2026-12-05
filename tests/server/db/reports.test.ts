@@ -163,4 +163,117 @@ describe("reports", () => {
     const rows = await db.select().from(reports).where(eq(reports.id, report.id));
     expect(rows).toHaveLength(0);
   });
+  describe("player-written (custom) cards", () => {
+    const create = async (body: unknown) =>
+      (await import("~/server/api/reports/create.post")).default(mockEvent(body));
+
+    it("stores the text, lobby code and reporter, with no card id", async () => {
+      await create({
+        cardType: "custom",
+        customText: "  A raccoon in a trench coat  ",
+        lobbyCode: "ABCD",
+        reason: "Offensive",
+      });
+      const [row] = await db.select().from(reports);
+      expect(row.cardType).toBe("custom");
+      expect(row.cardId).toBeNull();
+      expect(row.customText).toBe("A raccoon in a trench coat");
+      expect(row.lobbyCode).toBe("ABCD");
+      expect(row.reportedBy).toBe(currentUserId);
+    });
+
+    it("rejects text over 100 characters", async () => {
+      await expect(
+        create({ cardType: "custom", customText: "x".repeat(101), reason: "r" }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+    });
+
+    it("rejects markup", async () => {
+      await expect(
+        create({ cardType: "custom", customText: "<b>hi</b>", reason: "r" }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+    });
+
+    it("rejects a card id on a custom report", async () => {
+      await expect(
+        create({
+          cardType: "custom",
+          cardId: "00000000-0000-0000-0000-000000000000",
+          customText: "ok",
+          reason: "r",
+        }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+    });
+
+    it("rejects a white or black report without a usable card id", async () => {
+      for (const cardType of ["white", "black"]) {
+        await expect(
+          create({ cardType, reason: "r" }),
+        ).rejects.toMatchObject({ statusCode: 400 });
+        await expect(
+          create({ cardType, cardId: "not-a-uuid", reason: "r" }),
+        ).rejects.toMatchObject({ statusCode: 400 });
+      }
+      expect(await db.select().from(reports)).toHaveLength(0);
+    });
+
+    it("rejects an unknown card type", async () => {
+      await expect(
+        create({ cardType: "purple", cardId: "00000000-0000-4000-8000-000000000000", reason: "r" }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+      expect(await db.select().from(reports)).toHaveLength(0);
+    });
+
+    it("still creates white and black reports with a card id", async () => {
+      const [w] = await db.insert(whiteCards).values({ text: "w" }).returning();
+      const [b] = await db.insert(blackCards).values({ text: "b?" }).returning();
+      const rw = await create({ cardId: w.id, cardType: "white", reason: "r" });
+      const rb = await create({ cardId: b.id, cardType: "black", reason: "r" });
+      expect(rw.cardId).toBe(w.id);
+      expect(rb.cardId).toBe(b.id);
+      expect(rw.customText).toBeNull();
+    });
+
+    it("admin list returns the stored text with no card lookup", async () => {
+      await db.insert(reports).values({
+        cardType: "custom",
+        customText: "Written live",
+        lobbyCode: "ABCD",
+        reason: "r",
+        reportedBy: currentUserId,
+      });
+      const handler = (await import("~/server/api/admin/reports/index")).default;
+      const result = await handler({} as any);
+      expect(result.reports[0]).toMatchObject({
+        cardType: "custom",
+        cardText: "Written live",
+        cardPack: null,
+        cardActive: null,
+        cardPick: null,
+      });
+    });
+
+    it("card-action refuses custom reports", async () => {
+      const handler = (await import("~/server/api/admin/reports/card-action.post")).default;
+      await expect(
+        handler(mockEvent({ action: "delete", cardId: "x", cardType: "custom" })),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: "Player-written cards have no card actions",
+      });
+      await expect(
+        handler(mockEvent({ action: "delete", cardType: "custom" })),
+      ).rejects.toMatchObject({ message: "Player-written cards have no card actions" });
+    });
+
+    it("dismiss deletes a custom report", async () => {
+      const [report] = await db
+        .insert(reports)
+        .values({ cardType: "custom", customText: "x", reason: "r", reportedBy: currentUserId })
+        .returning();
+      const handler = (await import("~/server/api/admin/reports/dismiss.post")).default;
+      await handler(mockEvent({ reportId: report.id }));
+      expect(await db.select().from(reports).where(eq(reports.id, report.id))).toHaveLength(0);
+    });
+  });
 });

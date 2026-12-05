@@ -20,6 +20,7 @@ const secondBot = { userId: "bot-2", playerType: "bot", name: "Bot 2" };
 let bots = [botPlayer];
 
 let state: Ref<Partial<GameState> | null> = ref(null);
+let customCards: Ref<Record<string, { text: string; authorId: string }> | null> = ref(null);
 
 Object.assign(globalThis, {
   useToast: () => ({ add: vi.fn() }),
@@ -36,6 +37,7 @@ Object.assign(globalThis, {
       isWaiting: computed(() => false),
       playerList: computed(() => bots),
       gameState: computed(() => own.value),
+      customCards: computed(() => customCards.value),
     };
   },
   useNuxtApp: () => ({ $activityFetch: activityFetch }),
@@ -80,6 +82,7 @@ beforeEach(async () => {
   activityFetch.mockReset();
   readHand.mockImplementation(() => ["w-1", "w-2", "w-3"]);
   state = ref(null);
+  customCards = ref(null);
   bots = [botPlayer];
 
   vi.resetModules();
@@ -236,6 +239,29 @@ describe("useBots — judging with /api/bot/decide", () => {
 
     await vi.advanceTimersByTimeAsync(JUDGE_DONE_MS + 100);
     expect(selectWinner).toHaveBeenCalledWith("p-2");
+  });
+
+  it("sends written cards inline as customText", async () => {
+    activityFetch.mockResolvedValue({ winnerIndex: 1 });
+    customCards.value = { "custom:x": { text: "X", authorId: "p-2" } };
+    start();
+    await push(judging({ submissions: { "p-1": ["w-1"], "p-2": ["custom:x"] } }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(activityFetch.mock.calls[0]![1].body.submissions).toEqual([
+      ["w-1"],
+      [{ customText: "X" }],
+    ]);
+  });
+
+  it("does not ask when a written card has no text, and picks at random", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    start();
+    await push(judging({ submissions: { "p-1": ["w-1"], "p-2": ["custom:x"] } }));
+    await vi.advanceTimersByTimeAsync(JUDGE_DONE_MS + 100);
+
+    expect(activityFetch).not.toHaveBeenCalled();
+    expect(selectWinner).toHaveBeenCalledWith("p-1");
   });
 
   it("asks with the judging bot's id when another bot is in the lobby", async () => {

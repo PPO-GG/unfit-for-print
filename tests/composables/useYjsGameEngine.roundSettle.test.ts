@@ -22,6 +22,7 @@ function wrapDoc(ydoc: Y.Doc): LobbyDocResult {
     getSettings: () => ydoc.getMap("settings"),
     getGameState: () => ydoc.getMap("gameState"),
     getSubmissions: () => ydoc.getMap("submissions"),
+    getCustomCards: () => ydoc.getMap("customCards"),
     getCards: () => ydoc.getMap("cards"),
     getHands: () => ydoc.getMap("hands"),
     getPlayers: () => ydoc.getMap("players"),

@@ -10,6 +10,7 @@
         <div class="lss-kv"><span class="lss-k">Cards / player</span><span class="lss-v">{{ settings.cardsPerPlayer }}</span></div>
         <div class="lss-kv"><span class="lss-k">Max pick</span><span class="lss-v">{{ settings.maxPick }}</span></div>
         <div class="lss-kv"><span class="lss-k">Manual draw</span><span class="lss-v">{{ settings.manualDraw ? "On" : "Off" }}</span></div>
+        <div v-if="settings.blankCards" class="lss-kv"><span class="lss-k">{{ t("lobby.rules.blank_cards") }}</span><span class="lss-v">{{ t("lobby.rules.on") }}</span></div>
         <div class="lss-kv"><span class="lss-k">Password</span><span class="lss-v">{{ requirePassword ? "Required" : "Open" }}</span></div>
       </div>
 

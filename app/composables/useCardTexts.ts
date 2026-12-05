@@ -18,6 +18,7 @@ import type { Ref } from "vue";
 import type { LobbyDocResult } from "~/composables/useLobbyDoc";
 import type { CardTexts } from "~/types/gamecards";
 import { mergeCardTextKeys } from "~/utils/cardTexts";
+import { BLANK_SLOT_ID, withoutCustomIds } from "~/utils/customCards";
 
 /** /api/cards/resolve accepts at most 500 ids per request. */
 const RESOLVE_BATCH_SIZE = 500;
@@ -135,9 +136,11 @@ export function useCardTexts(
 
   const missingFrom = (ids: string[]): string[] => [
     ...new Set(
-      ids.filter(
+      // Written and blank-slot ids are not catalogue rows; the doc holds them.
+      withoutCustomIds(ids).filter(
         (id) =>
           id &&
+          id !== BLANK_SLOT_ID &&
           !docTexts.value[id] &&
           !resolved.value[id] &&
           !inFlight.has(id),

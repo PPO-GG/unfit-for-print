@@ -13,6 +13,14 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event);
   const { action, cardId, cardType, text } = body;
 
+  if (cardType === "custom") {
+    throw createError({
+      statusCode: 400,
+      statusMessage: "Player-written cards have no card actions",
+      message: "Player-written cards have no card actions",
+    });
+  }
+
   if (!cardId || !cardType) {
     throw createError({
       statusCode: 400,
