@@ -859,18 +859,11 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       // An old client in the same game can leave a written card's id in a
       // hand or the piles; it has no row to resolve, so drop it everywhere
       // before topping up (and so hands refill to size).
-      c.set(
-        "discardWhite",
-        JSON.stringify(
-          withoutCustomIds(safeParseJson<CardId[]>(c.get("discardWhite"), [])),
-        ),
-      );
-      c.set(
-        "whiteDeck",
-        JSON.stringify(
-          withoutCustomIds(safeParseJson<CardId[]>(c.get("whiteDeck"), [])),
-        ),
-      );
+      for (const key of ["discardWhite", "whiteDeck"] as const) {
+        const ids = safeParseJson<CardId[]>(c.get(key), []);
+        const clean = withoutCustomIds(ids);
+        if (clean.length < ids.length) c.set(key, JSON.stringify(clean));
+      }
       for (const [playerId, rawHand] of handsMap.entries()) {
         const hand = safeParseJson<CardId[]>(rawHand, []);
         const clean = withoutCustomIds(hand);
