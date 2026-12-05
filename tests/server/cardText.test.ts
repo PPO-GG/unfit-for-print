@@ -41,4 +41,13 @@ describe("validateCardText", () => {
   it("strips control characters rather than storing them", () => {
     expect(validateCardText(`clean${NUL}text`)).toEqual({ ok: true, text: "cleantext" });
   });
+
+  it("applies a caller-supplied maximum length", () => {
+    expect(validateCardText("x".repeat(101), 100).ok).toBe(false);
+    expect(validateCardText("x".repeat(100), 100).ok).toBe(true);
+  });
+
+  it("keeps the 200 limit when no maximum is given", () => {
+    expect(validateCardText("x".repeat(150)).ok).toBe(true);
+  });
 });
