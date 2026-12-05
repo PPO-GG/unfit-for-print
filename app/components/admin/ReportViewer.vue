@@ -425,7 +425,7 @@ onMounted(fetchReports);
                 size="xs"
                 class="mr-1"
               >
-                Player-written
+                {{ $t('admin.reports.player_written') }}
               </UBadge>
               "{{ report.cardText }}"
             </p>
@@ -436,6 +436,7 @@ onMounted(fetchReports);
             <div class="flex items-center gap-3 mt-1.5 text-xs text-gray-500">
               <span>{{ formatDate(report.createdAt) }}</span>
               <UBadge
+                v-if="report.cardType !== 'custom'"
                 :color="report.cardType === 'black' ? 'neutral' : 'secondary'"
                 variant="subtle"
                 size="xs"
@@ -522,7 +523,8 @@ onMounted(fetchReports);
                   </p>
                   <div class="flex items-center gap-2 mt-3 text-xs opacity-60">
                     <span v-if="report.cardType === 'custom'"
-                      >Player-written<template v-if="report.lobbyCode">
+                      >{{ $t('admin.reports.player_written')
+                      }}<template v-if="report.lobbyCode">
                         · Lobby {{ report.lobbyCode }}</template
                       ></span
                     >

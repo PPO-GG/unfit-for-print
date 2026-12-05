@@ -30,7 +30,8 @@ export const useLobby = () => {
   const baseReactive = useLobbyReactive(lobbyDoc);
   const engine = useYjsGameEngine(lobbyDoc);
 
-  // Card texts: black cards come embedded in the Y.Doc, white cards are
+  // Card texts: neither colour is embedded in the Y.Doc (only ids, plus
+  // player-written blank cards in `customCards`); both are
   // resolved per client for just the ids this client can display. Swapping
   // `cardTexts` here means every consumer of useLobby().reactive.cardTexts
   // (GameBoard, and through it GameTable/UserHand/CompactGameLayout) gets
