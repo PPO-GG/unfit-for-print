@@ -63,6 +63,7 @@ export function provideBlankCard(src: BlankCardSource): BlankCardApi {
     const s = src.gameState.value;
     return (
       !!src.settings.value?.blankCards &&
+      (src.isParticipant?.() ?? true) &&
       s?.phase === "submitting" &&
       s.judgeId !== src.myId &&
       !s.submissions?.[src.myId] &&

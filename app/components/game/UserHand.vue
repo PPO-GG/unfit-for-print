@@ -19,6 +19,9 @@ import { isWithinFanFootprint } from "~/utils/fanFootprint";
 import { applyHoverTransform } from "~/utils/fanTransform";
 import { gsap } from "gsap";
 import type { CardTexts } from "~/types/gamecards";
+import BlankHandCard from "~/components/game/BlankHandCard.vue";
+import { useBlankCard } from "~/composables/useBlankCard";
+import { BLANK_SLOT_ID, isCustomCardId } from "~/utils/customCards";
 
 // Module-level: survives component destroy/recreate (v-if toggle between rounds)
 // Stored on window to also survive HMR module re-evaluation during development.
@@ -52,10 +55,25 @@ const emit = defineEmits<{
   (e: "draw"): void;
 }>();
 
+// The hand plus this round's blank card, when the Blank cards rule gives one.
+const blank = useBlankCard();
+const handCards = computed(() =>
+  blank ? blank.handWithBlank(props.cards) : props.cards,
+);
+const draftText = computed(() => blank?.draft.value?.text);
+/** The blank slot, empty or written. A hand never holds a custom id otherwise. */
+function isBlankCard(id: string): boolean {
+  return id === BLANK_SLOT_ID || isCustomCardId(id);
+}
+/** Writing on the blank swaps its id; the fan must not treat that as a new hand. */
+function handKey(ids: string[]): string {
+  return ids.map((id) => (isBlankCard(id) ? BLANK_SLOT_ID : id)).join(",");
+}
+
 const drawSlots = computed(() => Math.max(0, props.drawSlots ?? 0));
 // The fan is laid out for cards plus gaps, so a drawn card lands in the gap it
 // fills rather than the whole fan reshuffling around it.
-const slotCount = computed(() => props.cards.length + drawSlots.value);
+const slotCount = computed(() => handCards.value.length + drawSlots.value);
 
 const selectedCards = ref<string[]>([]);
 const hoveredIndex = ref<number | null>(null);
@@ -139,7 +157,7 @@ function animateCards() {
       base: getBaseTransform(i),
       hoverPush,
       hoverLift,
-      isSelected: selectedCards.value.includes(props.cards[i] ?? ""),
+      isSelected: selectedCards.value.includes(handCards.value[i] ?? ""),
     });
 
     const justToggled = i === justToggledIndex.value;
@@ -177,10 +195,10 @@ watch(selectedCards, () => animateCards(), { deep: true });
 
 // Staggered entrance when cards change
 watch(
-  () => props.cards,
+  handCards,
   (newCards, oldCards) => {
     // Only re-animate if the actual cards changed, not just the array reference
-    if (oldCards && newCards.join(",") === oldCards.join(",")) return;
+    if (oldCards && handKey(newCards) === handKey(oldCards)) return;
 
     // Skip re-entrance if we just submitted (server removed cards from hand)
     if (justSubmitted.value) {
@@ -286,7 +304,7 @@ function doSubmitNow() {
     navigator.vibrate([50, 30, 50]);
   }
   const selectedEls = cardRefs.value.filter(
-    (el, i) => el && selectedCards.value.includes(props.cards[i] ?? ""),
+    (el, i) => el && selectedCards.value.includes(handCards.value[i] ?? ""),
   );
   snapshotCards(selectedEls);
 
@@ -367,7 +385,7 @@ const { isDragging, onPointerDown, onPointerMove, onPointerUp } =
   useCardGesture({
     cardRefs,
     selectedCards,
-    cards: toRef(props, "cards"),
+    cards: handCards,
     getBaseTransform,
     onSubmit: (cardIds: string[], preSnapshotEls: HTMLElement[]) => {
       // Use the pre-snapshotted elements captured BEFORE the fling
@@ -447,7 +465,7 @@ function handlePointerMove(e: MouseEvent | TouchEvent) {
       closestIndex = i;
     }
   }
-  if (closestIndex !== null && closestIndex >= props.cards.length) {
+  if (closestIndex !== null && closestIndex >= handCards.value.length) {
     closestIndex = null;
   }
 
@@ -483,7 +501,7 @@ function handleHandClick() {
   if (props.disabled) return;
   const index = hoveredIndex.value;
   if (index === null) return;
-  const cardId = props.cards[index];
+  const cardId = handCards.value[index];
   if (!cardId) return;
   toggleCardSelection(cardId, index);
 }
@@ -495,6 +513,11 @@ function onCardClick(e: MouseEvent | Event, cardId: string, index: number) {
 
 function toggleCardSelection(cardId: string, index: number) {
   const idx = selectedCards.value.indexOf(cardId);
+  // An unselected blank, empty or written, opens the writer instead.
+  if (idx === -1 && blank && isBlankCard(cardId)) {
+    blank.open();
+    return;
+  }
   if (idx === -1) {
     if (selectedCards.value.length < cardsToSelect.value) {
       selectedCards.value.push(cardId);
@@ -509,6 +532,25 @@ function toggleCardSelection(cardId: string, index: number) {
     // Deselecting cancels auto-submit (handled by watcher)
   }
   playSelectSfx();
+}
+
+// Committing a draft selects it (if the pick has room), after the cards
+// picked before it. Dropping or replacing it takes the old id out.
+if (blank) {
+  watch(blank.draft, (next, prev) => {
+    if (prev && prev.id !== next?.id) {
+      selectedCards.value = selectedCards.value.filter((id) => id !== prev.id);
+    }
+    if (
+      next &&
+      !selectedCards.value.includes(next.id) &&
+      selectedCards.value.length < cardsToSelect.value
+    ) {
+      selectedCards.value.push(next.id);
+      justToggledIndex.value = handCards.value.indexOf(next.id);
+      playSelectSfx();
+    }
+  });
 }
 
 // Selection order badge
@@ -530,14 +572,14 @@ onMounted(() => {
   // Detect which cards are genuinely new (not in previous hand)
   const hasReturnedCards = previousHandIds.size > 0;
   const newCardIds = hasReturnedCards
-    ? props.cards.filter((id) => !previousHandIds.has(id))
+    ? handCards.value.filter((id) => !previousHandIds.has(id))
     : [];
 
   // Always update previousHandIds, even if cards aren't rendered yet.
   // This ensures the state persists across component destroy/recreate.
-  if (props.cards.length > 0) {
+  if (handCards.value.length > 0) {
     previousHandIds.clear();
-    props.cards.forEach((id) => previousHandIds.add(id));
+    handCards.value.forEach((id) => previousHandIds.add(id));
   }
 
   // Phase 2: Only animate genuinely new cards from the deck
@@ -567,7 +609,7 @@ onMounted(() => {
 
     cardRefs.value.forEach((el, i) => {
       if (!el) return;
-      const cardId = props.cards[i];
+      const cardId = handCards.value[i];
       const isNew = cardId && newCardIds.includes(cardId);
 
       if (isNew) {
@@ -592,7 +634,7 @@ onMounted(() => {
     cardRefs.value.forEach((el, i) => {
       if (!el) return;
       const base = getBaseTransform(i);
-      const cardId = props.cards[i];
+      const cardId = handCards.value[i];
       const isNew = cardId && newCardIds.includes(cardId);
 
       if (isNew) {
@@ -697,8 +739,8 @@ onUnmounted(() => {
       >
         <div class="hand-arc">
           <div
-            v-for="(cardId, index) in props.cards"
-            :key="cardId"
+            v-for="(cardId, index) in handCards"
+            :key="isBlankCard(cardId) ? BLANK_SLOT_ID : cardId"
             ref="cardRefs"
             class="hand-card hand-card--fan"
             :class="{
@@ -727,7 +769,14 @@ onUnmounted(() => {
             >
               {{ selectionOrder(cardId) }}
             </div>
+            <BlankHandCard
+              v-if="isBlankCard(cardId)"
+              :text="draftText"
+              :selected="selectedCards.includes(cardId)"
+              :scale="65"
+            />
             <WhiteCard
+              v-else
               :cardId="cardId"
               :text="props.cardTexts?.[cardId]?.text"
               :card-pack="props.cardTexts?.[cardId]?.pack"
@@ -743,7 +792,7 @@ onUnmounted(() => {
             :key="`draw-slot-${n}`"
             class="hand-slot hand-slot--fan"
             :scale="65"
-            :style="slotStyle(props.cards.length + n - 1)"
+            :style="slotStyle(handCards.length + n - 1)"
             @click.stop="emit('draw')"
           />
         </div>
