@@ -522,5 +522,6 @@
   "lobby.remove_confirm_title": "Remove {name}?",
   "lobby.remove_confirm_body": "They are sent back to the main menu.",
   "lobby.remove_player": "Remove",
-  "lobby.remove_cancel": "Keep them"
+  "lobby.remove_cancel": "Keep them",
+  "admin.reports.player_written": "Player-written"
 }

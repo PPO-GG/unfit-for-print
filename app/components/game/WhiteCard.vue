@@ -151,6 +151,15 @@
   >
     <template #body>
       <ReportCard
+        v-if="isCustom"
+        card-type="custom"
+        :custom-text="cardText"
+        :lobby-code="lobbyCode"
+        @cancel="showReportModal = false"
+        @submit="showReportModal = false"
+      />
+      <ReportCard
+        v-else
         :card-id="cardId || ''"
         card-type="white"
         @cancel="showReportModal = false"
@@ -163,6 +172,7 @@
 <script lang="ts" setup>
 import { gsap } from "gsap";
 import { computed } from "vue";
+import { useRoute } from "vue-router";
 
 defineOptions({
   inheritAttrs: false,
@@ -176,6 +186,7 @@ import { SFX } from "~/config/sfx.config";
 import type { CardAttachmentConfig } from "~/types/card";
 import { DEFAULT_CARD_ATTACHMENT } from "~/utils/cardAttachmentDefaults";
 import { getCardImageUrl } from "~/utils/cardImage";
+import { isCustomCardId } from "~/utils/customCards";
 import { packLabel } from "~/utils/packName";
 
 // Define emits to fix the warning about extraneous non-emits event listeners
@@ -260,6 +271,15 @@ const fallbackText = ref("");
 const fallbackImageUrl = ref<string | null>(null);
 const fallbackAttachment = ref<CardAttachmentConfig | null>(null);
 const cardText = computed(() => props.text || fallbackText.value);
+
+// A written card has no row to report by id: the report carries its text and
+// the lobby, which the game page holds as the route's `code`.
+const isCustom = computed(() => isCustomCardId(props.cardId));
+const route = useRoute();
+const lobbyCode = computed(() => {
+  const code = route?.params?.code;
+  return typeof code === "string" ? code : undefined;
+});
 const normalDisplayText = computed(() =>
   hyphenateCardText(glueOrphanPunctuation(cardText.value)),
 );

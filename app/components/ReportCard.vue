@@ -8,8 +8,11 @@ interface ReportReason {
 }
 
 const props = defineProps<{
-  cardId: string;
-  cardType: "white" | "black";
+  cardId?: string;
+  cardType: "white" | "black" | "custom";
+  /** Text of a player-written card, which has no row to look up. */
+  customText?: string;
+  lobbyCode?: string;
 }>();
 
 const emit = defineEmits(["submit", "cancel"]);
@@ -83,11 +86,15 @@ const handleSubmit = async () => {
 
     await $activityFetch("/api/reports/create", {
       method: "POST",
-      body: {
-        cardId: props.cardId,
-        cardType: props.cardType,
-        reason,
-      },
+      body:
+        props.cardType === "custom"
+          ? {
+              cardType: "custom",
+              customText: props.customText,
+              lobbyCode: props.lobbyCode,
+              reason,
+            }
+          : { cardId: props.cardId, cardType: props.cardType, reason },
     });
 
     successMessage.value = "Report submitted successfully";

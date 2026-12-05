@@ -418,6 +418,15 @@ onMounted(fetchReports);
               v-if="report.cardText"
               class="text-xs text-gray-400 mt-1 truncate"
             >
+              <UBadge
+                v-if="report.cardType === 'custom'"
+                color="warning"
+                variant="subtle"
+                size="xs"
+                class="mr-1"
+              >
+                Player-written
+              </UBadge>
               "{{ report.cardText }}"
             </p>
             <p v-else class="text-xs text-red-400/70 mt-1 italic">
@@ -512,6 +521,11 @@ onMounted(fetchReports);
                     {{ report.cardText }}
                   </p>
                   <div class="flex items-center gap-2 mt-3 text-xs opacity-60">
+                    <span v-if="report.cardType === 'custom'"
+                      >Player-written<template v-if="report.lobbyCode">
+                        · Lobby {{ report.lobbyCode }}</template
+                      ></span
+                    >
                     <span v-if="report.cardPack"
                       >Pack: {{ report.cardPack }}</span
                     >
@@ -604,7 +618,7 @@ onMounted(fetchReports);
               <!-- Actions -->
               <div class="flex items-center flex-wrap gap-2 pt-1">
                 <!-- Card actions (only if card still exists) -->
-                <template v-if="report.cardText">
+                <template v-if="report.cardText && report.cardType !== 'custom'">
                   <UButton
                     size="sm"
                     color="primary"
@@ -641,7 +655,10 @@ onMounted(fetchReports);
                 </template>
 
                 <!-- Divider if card actions are present -->
-                <div v-if="report.cardText" class="w-px h-5 bg-gray-700 mx-1" />
+                <div
+                  v-if="report.cardText && report.cardType !== 'custom'"
+                  class="w-px h-5 bg-gray-700 mx-1"
+                />
 
                 <!-- Dismiss report -->
                 <UButton
