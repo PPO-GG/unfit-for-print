@@ -52,7 +52,11 @@ overrides:
   yaml: ">=2.8.3"
   node-forge: ">=1.4.3"
   js-yaml: ">=4.1.1"
-  "glob@>=10": ">=10.5.0"
+  # glob 14 matches with minimatch 11 instead of a RegExp (GHSA-qxr8-q827-836c).
+  # Every glob >=10 consumer moves to it, workbox-build's ^11 included: an older
+  # glob would run against the minimatch 11 forced below, which it does not
+  # support. Their calls (glob(), globSync()) are unchanged in 14.
+  "glob@>=10": ">=14.0.6 <15"
   vite: ">=8.2.4"
   defu: ">=6.1.5"
   lodash: ">=4.18.0"
@@ -64,13 +68,14 @@ overrides:
   "brace-expansion@>=4": ">=5.0.12"
   unhead: ">=2.1.11"
   simple-git: ">=3.32.3"
-  tar: ">=7.5.11"
+  # Several node-tar advisories are only fixed in 8.x; Node 22 meets its engine.
+  tar: ">=8.0.0 <9"
   svgo: ">=4.0.1"
   serialize-javascript: ">=7.1.3"
   "minimatch@<4": ">=3.1.5 <4"
   "minimatch@>=5 <6": ">=5.1.8 <6"
   "minimatch@>=9 <10": ">=9.0.7 <10"
-  "minimatch@>=10": ">=10.2.3"
+  "minimatch@>=10": ">=11.0.1 <12"
   rollup: ">=4.59.0"
   esbuild: ">=0.28.1"
   qs: ">=6.16.1"
@@ -85,18 +90,19 @@ overrides:
   sharp: ">=0.35.5 <0.36"
   undici: ">=8.12.2 <9"
   seroval: ">=1.6.11 <2"
-  fast-xml-parser: ">=5.12.0 <6"
+  fast-xml-parser: ">=5.12.1 <6"
+  terser: ">=5.51.3 <6"
   "postcss-selector-parser@<7": ">=6.1.5 <7"
   "postcss-selector-parser@>=7": ">=7.1.6 <8"
   "zod@>=4": ">=4.6.6 <5"
   # vue-i18n and every @intlify package it pulls in move together; a split
   # version across them is not a supported combination.
-  vue-i18n: ">=11.4.14 <12"
-  "@intlify/core": ">=11.4.14 <12"
-  "@intlify/core-base": ">=11.4.14 <12"
-  "@intlify/shared": ">=11.4.14 <12"
-  "@intlify/message-compiler": ">=11.4.14 <12"
-  "@intlify/devtools-types": ">=11.4.14 <12"
+  vue-i18n: ">=11.4.22 <12"
+  "@intlify/core": ">=11.4.22 <12"
+  "@intlify/core-base": ">=11.4.22 <12"
+  "@intlify/shared": ">=11.4.22 <12"
+  "@intlify/message-compiler": ">=11.4.22 <12"
+  "@intlify/devtools-types": ">=11.4.22 <12"
 
 # pnpm 12 asks for an explicit decision on every dependency that wants to run
 # a build script, and scaffolds this block with placeholder strings.
