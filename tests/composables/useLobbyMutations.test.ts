@@ -24,6 +24,7 @@ function makeStubDoc(): LobbyDocResult {
     getSettings: () => ydoc.getMap("settings"),
     getGameState: () => ydoc.getMap("gameState"),
     getSubmissions: () => ydoc.getMap("submissions"),
+    getCustomCards: () => ydoc.getMap("customCards"),
     getCards: () => ydoc.getMap("cards"),
     getHands: () => ydoc.getMap("hands"),
     getPlayers: () => ydoc.getMap("players"),
@@ -203,6 +204,17 @@ describe("useLobbyMutations.startGame card payload", () => {
     expect(stub.getGameState().get("gameId")).toMatch(UUID_V4);
   });
 
+  it("clears the last game's written cards", () => {
+    const stub = makeStubDoc();
+    stub
+      .getCustomCards()
+      .set("custom:x", JSON.stringify({ text: "old", authorId: "p1" }));
+
+    useLobbyMutations(stub).startGame(basePayload as any);
+
+    expect(stub.getCustomCards().size).toBe(0);
+  });
+
   it("gives a rematch a fresh gameId", () => {
     const stub = makeStubDoc();
     const mutations = useLobbyMutations(stub);
@@ -263,5 +275,54 @@ describe("useLobbyMutations.kickPlayer", () => {
     });
 
     expect(stub.getMeta().has(kickedMetaKey("alice"))).toBe(false);
+  });
+});
+
+describe("useLobbyMutations blankCards setting", () => {
+  const payload = (blankCards?: boolean) => ({
+    code: "ABCD",
+    hostUserId: "h",
+    hostName: "Host",
+    hostAvatar: "",
+    settings: {
+      maxPoints: 10,
+      cardsPerPlayer: 10,
+      maxPick: 3,
+      cardPacks: [],
+      isPrivate: false,
+      lobbyName: "L",
+      ...(blankCards === undefined ? {} : { blankCards }),
+    },
+  });
+
+  it("initializeLobby defaults blankCards to false", () => {
+    const stub = makeStubDoc();
+    useLobbyMutations(stub).initializeLobby(payload());
+    expect(stub.getSettings().get("blankCards")).toBe(false);
+  });
+
+  it("initializeLobby stores blankCards true", () => {
+    const stub = makeStubDoc();
+    useLobbyMutations(stub).initializeLobby(payload(true));
+    expect(stub.getSettings().get("blankCards")).toBe(true);
+  });
+
+  it("initializeLobby clears written cards", () => {
+    const stub = makeStubDoc();
+    stub
+      .getCustomCards()
+      .set("custom:x", JSON.stringify({ text: "old", authorId: "h" }));
+    useLobbyMutations(stub).initializeLobby(payload());
+    expect(stub.getCustomCards().size).toBe(0);
+  });
+
+  it("updateSettings sets blankCards and leaves it alone when absent", () => {
+    const stub = makeStubDoc();
+    const m = useLobbyMutations(stub);
+    m.initializeLobby(payload());
+    m.updateSettings({ blankCards: true });
+    expect(stub.getSettings().get("blankCards")).toBe(true);
+    m.updateSettings({});
+    expect(stub.getSettings().get("blankCards")).toBe(true);
   });
 });

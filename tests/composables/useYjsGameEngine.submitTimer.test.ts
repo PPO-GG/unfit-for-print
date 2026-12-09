@@ -34,6 +34,7 @@ function makeStubDoc(): { stub: LobbyDocResult; ydoc: Y.Doc } {
       getSettings: map("settings"),
       getGameState: map("gameState"),
       getSubmissions: map("submissions"),
+      getCustomCards: map("customCards"),
       getCards: map("cards"),
       getHands: map("hands"),
       getPlayers: map("players"),

@@ -37,4 +37,16 @@ describe("buildReadAloudText", () => {
     expect(text).toBe("What ruined Friday night? .");
     spy.mockRestore();
   });
+
+  it("never resolves a written card that is already in cardTexts", async () => {
+    const resolve = vi.fn();
+    const text = await buildReadAloudText(
+      black,
+      ["custom:x"],
+      { "custom:x": { text: "Written joke", pack: "" } } as any,
+      resolve,
+    );
+    expect(text).toBe("What ruined Friday night? Written joke.");
+    expect(resolve).not.toHaveBeenCalled();
+  });
 });

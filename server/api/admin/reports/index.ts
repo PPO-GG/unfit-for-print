@@ -10,6 +10,18 @@ export default defineEventHandler(async (event) => {
 
   const enriched = await Promise.all(
     allReports.map(async (report) => {
+      // A written card has no row in either card table; its text is on the report.
+      if (report.cardType === "custom") {
+        return {
+          ...report,
+          cardText: report.customText,
+          cardPack: null,
+          cardActive: null,
+          cardPick: null,
+        };
+      }
+      // cardId is only null for custom reports, handled above.
+      const cardId = report.cardId as string;
       const primary = report.cardType === "black" ? blackCards : whiteCards;
       const fallback = report.cardType === "black" ? whiteCards : blackCards;
 
@@ -21,7 +33,7 @@ export default defineEventHandler(async (event) => {
           .select({ ...getTableColumns(table), packName: cardPacks.name })
           .from(table)
           .leftJoin(cardPacks, eq(table.packId, cardPacks.id))
-          .where(eq(table.id, report.cardId))
+          .where(eq(table.id, cardId))
           .limit(1);
         if (card) {
           return {

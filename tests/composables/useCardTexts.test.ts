@@ -18,6 +18,7 @@ function makeStubDoc(): LobbyDocResult {
     getSettings: () => ydoc.getMap("settings"),
     getGameState: () => ydoc.getMap("gameState"),
     getSubmissions: () => ydoc.getMap("submissions"),
+    getCustomCards: () => ydoc.getMap("customCards"),
     getCards: () => ydoc.getMap("cards"),
     getHands: () => ydoc.getMap("hands"),
     getPlayers: () => ydoc.getMap("players"),
@@ -166,5 +167,19 @@ describe("useCardTexts black cards", () => {
 
     expect(requests).toContainEqual({ ids: ["white-1"], type: undefined });
     expect(requests).toContainEqual({ ids: ["black-1"], type: "black" });
+  });
+
+  it("never sends written or blank-slot ids to the resolver", async () => {
+    const stub = makeStubDoc();
+    const requested = stubResolveEndpoint({ "white-1": "Real" });
+
+    const { cardTexts } = useCardTexts(
+      stub,
+      ref(["white-1", "custom:x", "blank:slot"]),
+    );
+    await settle();
+
+    expect(requested).toEqual([["white-1"]]);
+    expect(cardTexts.value["white-1"]?.text).toBe("Real");
   });
 });

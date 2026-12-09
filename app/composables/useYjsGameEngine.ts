@@ -33,6 +33,14 @@ import {
   removeSubmission,
   writeSubmission,
 } from "~/utils/submissions";
+import {
+  clearCustomCards,
+  isCustomCardId,
+  removeCustomCardsBy,
+  validateCustomText,
+  withoutCustomIds,
+  writeCustomCard,
+} from "~/utils/customCards";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -96,6 +104,13 @@ function writeBlackDeck(
   // The plain key is no longer authoritative; blank it so a legacy reader that
   // ignores chunks fails visibly rather than replaying a stale deck.
   c.set("blackDeck", "[]");
+}
+
+/** The written text of a blank card, passed alongside the play that holds
+ *  its `custom:<uuid>` id. See ~/utils/customCards.ts. */
+export interface CustomCardInput {
+  id: string;
+  text: string;
 }
 
 // ─── Composable ─────────────────────────────────────────────────────────────
@@ -583,6 +598,7 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
   const playCard = (
     cardIds: CardId[],
     playerId?: PlayerId,
+    custom?: CustomCardInput,
   ): { success: boolean; reason?: string } => {
     const pid = playerId ?? myId();
     const ydoc = requireDoc();
@@ -598,8 +614,29 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
     if (state.skippedPlayers.includes(pid))
       return { success: false, reason: "Player is skipped" };
 
+    // Blank cards: a written card is a `custom:<uuid>` id in the play, with
+    // its text passed beside it. Off the custom path nothing below runs, so
+    // a game without the rule plays exactly as before.
+    const customIds = cardIds.filter(isCustomCardId);
+    let customText: string | null = null;
+    if (customIds.length > 0 || custom !== undefined) {
+      if (lobbyDoc.getSettings().get("blankCards") !== true)
+        return { success: false, reason: "Blank cards are off" };
+      if (customIds.length > 1)
+        return { success: false, reason: "Only one blank card per play" };
+      const checked = validateCustomText(custom?.text);
+      if (!custom || custom.id !== customIds[0] || !checked.ok)
+        return { success: false, reason: "Blank card text is invalid" };
+      if (lobbyDoc.getCustomCards().has(custom.id))
+        return { success: false, reason: "Blank card already used" };
+      if (cardIds.length !== (state.blackCard?.pick ?? 1))
+        return { success: false, reason: "Wrong number of cards" };
+      customText = checked.text;
+    }
+
+    const handIds = withoutCustomIds(cardIds);
     const hand = readHand(pid);
-    const hasAllCards = cardIds.every((id) => hand.includes(id));
+    const hasAllCards = handIds.every((id) => hand.includes(id));
     if (!hasAllCards) return { success: false, reason: "Cards not in hand" };
 
     ydoc.transact(() => {
@@ -607,9 +644,18 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       const hands = getHands();
       const submissionsMap = getSubmissions();
 
-      // Remove played cards from hand
-      const newHand = hand.filter((id) => !cardIds.includes(id));
+      // Remove played cards from hand. A written card was never in it.
+      const newHand = hand.filter((id) => !handIds.includes(id));
       hands.set(pid, JSON.stringify(newHand));
+
+      // The text goes in the same transaction as the play that holds its id,
+      // so no client can see one without the other.
+      if (custom && customText !== null) {
+        writeCustomCard(lobbyDoc.getCustomCards(), custom.id, {
+          text: customText,
+          authorId: pid,
+        });
+      }
 
       // Add submission. One key per player, so a second player submitting
       // before this update has reached them writes a different key instead of
@@ -697,10 +743,11 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       gs.set("winningCards", JSON.stringify(winningCards));
       gs.set("roundWinner", winnerId);
 
-      // Discard played white cards
+      // Discard played white cards. A written card has no deck to go back
+      // to; its text stays in customCards until the round is cleared.
       const discardWhite = [...cards.discardWhite];
       for (const cardIds of Object.values(state.submissions)) {
-        discardWhite.push(...cardIds);
+        discardWhite.push(...withoutCustomIds(cardIds));
       }
       c.set("discardWhite", JSON.stringify(discardWhite));
 
@@ -809,6 +856,21 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       writeBlackDeck(c, draw.blackDeck);
       c.set("discardBlack", JSON.stringify(draw.discardBlack));
 
+      // An old client in the same game can leave a written card's id in a
+      // hand or the piles; it has no row to resolve, so drop it everywhere
+      // before topping up (and so hands refill to size).
+      for (const key of ["discardWhite", "whiteDeck"] as const) {
+        const ids = safeParseJson<CardId[]>(c.get(key), []);
+        const clean = withoutCustomIds(ids);
+        if (clean.length < ids.length) c.set(key, JSON.stringify(clean));
+      }
+      for (const [playerId, rawHand] of handsMap.entries()) {
+        const hand = safeParseJson<CardId[]>(rawHand, []);
+        const clean = withoutCustomIds(hand);
+        if (clean.length !== hand.length)
+          handsMap.set(playerId, JSON.stringify(clean));
+      }
+
       // Refill player hands (draw from deck only — no discard recycling).
       // IMPORTANT: Read whiteDeck fresh from the Y.Doc *inside* this transaction
       // so we always operate on the current committed deck state. Reading from the
@@ -841,6 +903,7 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
 
       // Clear round state
       clearSubmissions(gs, getSubmissions());
+      clearCustomCards(lobbyDoc.getCustomCards());
       gs.set("roundWinner", null);
       gs.set("winningCards", "[]");
       gs.set("roundEndStartTime", null);
@@ -980,14 +1043,16 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       const c = getCards();
       const handsMap = getHands();
 
-      // Give every submitted card back to the hand it came from.
+      // Give every submitted card back to the hand it came from. A written
+      // card was never in a hand, so it goes with the round instead.
       for (const [pid, cardIds] of Object.entries(state.submissions)) {
         const hand = safeParseJson<CardId[]>(handsMap.get(pid), []);
-        hand.push(...cardIds);
+        hand.push(...withoutCustomIds(cardIds));
         handsMap.set(pid, JSON.stringify(hand));
       }
 
       clearSubmissions(gs, getSubmissions());
+      clearCustomCards(lobbyDoc.getCustomCards());
       gs.set("revealedCards", "{}");
       gs.set("readAloudText", "");
 
@@ -1102,6 +1167,7 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       gs.set("judgeId", null);
       gs.set("blackCard", null);
       clearSubmissions(gs, getSubmissions());
+      clearCustomCards(lobbyDoc.getCustomCards());
       gs.set("scores", "{}");
       gs.set("roundWinner", null);
       gs.set("winningCards", "[]");
@@ -1178,6 +1244,7 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
       // Remove leaving player from hands and submissions
       handsMap.delete(leavingUserId);
       removeSubmission(gs, getSubmissions(), leavingUserId);
+      removeCustomCardsBy(lobbyDoc.getCustomCards(), leavingUserId);
       const submissions = { ...state.submissions };
       delete submissions[leavingUserId];
 
@@ -1220,11 +1287,12 @@ export function useYjsGameEngine(lobbyDoc: LobbyDocResult) {
         // Discard all submitted white cards
         const discardWhite = [...cards.discardWhite];
         for (const submittedCards of Object.values(submissions)) {
-          discardWhite.push(...(submittedCards as string[]));
+          discardWhite.push(...withoutCustomIds(submittedCards as string[]));
         }
 
         // Reset submissions
         clearSubmissions(gs, getSubmissions());
+        clearCustomCards(lobbyDoc.getCustomCards());
 
         // Rotate judge — pick next in order
         const handPlayerIds = [...handsMap.keys()];
