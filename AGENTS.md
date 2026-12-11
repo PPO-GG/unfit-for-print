@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file provides guidance to coding agents (Codex, and others that read AGENTS.md) when working with code in this repository. It is kept in sync with `CLAUDE.md`.
+This file provides guidance to coding agents (Codex, and others that read AGENTS.md) when working with code in this repository. `CLAUDE.md` imports it, so Claude Code reads the same text.
 
 ## Project Overview
 
@@ -69,7 +69,7 @@ Known-failing suites as of 2026-09-18, unrelated to card handling: `lobby-detail
 
 That baseline now also lives in code, as `KNOWN_FAILING` in `vitest.config.ts`. It is skipped only when `VITEST_SKIP_KNOWN_FAILING=1`, which `.github/workflows/ci.yml` sets so a pull request gates on the 1375 tests that do pass. A local `pnpm test` still runs everything, failures included — that is deliberate, so the debt stays visible where you work. Delete entries from the list as suites are repaired; never add one to silence a new failure.
 
-**Windows-only, added 2026-09-09 with the Vitest 4.1.11 security bump (GHSA-82fw-gwwq-j7x9):** six suites fail collection on Windows with `TypeError: The argument 'filename' must be a file URL object, ...`. Root cause is upstream, not app code — confirmed via `@vue/compiler-sfc`'s own `compileTemplate()` that neither component's plain `<img src="/img/...">` markup ever gets turned into an import, and via Vite's debug log that Vite itself resolves the asset fine; the crash is Vitest 4's new `vm.runInContext`-based module evaluator mishandling a non-drive-letter `file://` URL when it tries to load that resolved asset as a module. Matches a Vitest PR closed without merging (vitest-dev/vitest#9310, "Use `meta.url` as the argument to `createRequire()`... can cause bugs on Windows"). Does not reproduce on Linux (a non-drive-letter `file://` URL is valid POSIX) and does not affect this project's CI, which runs on `ubuntu-latest` (`.github/workflows/ci.yml`). Does not affect the built app (`pnpm build` is clean). If you're on Windows, expect these on top of the baseline above:
+**Windows-only, added 2026-09-09 with the Vitest 4.1.11 security bump (GHSA-82fw-gwwq-j7x9):** some suites fail collection on Windows with `TypeError: The argument 'filename' must be a file URL object, ...`. Root cause is upstream, not app code — confirmed via `@vue/compiler-sfc`'s own `compileTemplate()` that neither component's plain `<img src="/img/...">` markup ever gets turned into an import, and via Vite's debug log that Vite itself resolves the asset fine; the crash is Vitest 4's new `vm.runInContext`-based module evaluator mishandling a non-drive-letter `file://` URL when it tries to load that resolved asset as a module. Matches a Vitest PR closed without merging (vitest-dev/vitest#9310, "Use `meta.url` as the argument to `createRequire()`... can cause bugs on Windows"). Does not reproduce on Linux (a non-drive-letter `file://` URL is valid POSIX) and does not affect this project's CI, which runs on `ubuntu-latest` (`.github/workflows/ci.yml`). Does not affect the built app (`pnpm build` is clean). If you're on Windows, expect these on top of the baseline above:
 
 ```
 tests/components/AdminCardPreview.test.ts
@@ -120,7 +120,7 @@ Consequence: **game mutations must go through Yjs, not new API routes.** The onl
 
 Game phases (`app/types/game.d.ts`): `waiting → submitting → submitting-complete → judging → roundEnd → complete`.
 
-Three Y.Doc quirks worth knowing before editing the engine:
+Y.Doc quirks worth knowing before editing the engine:
 
 - **No card text is stored in the Y.Doc.** The doc carries card *ids* plus one `blackPicks` map (black card id → pick count) in the `cards` map. `pick` has to be there because `nextRound` runs inside a `transact()` and its eligibility loop reads it for candidates it may skip — that is the one lookup that cannot be async. Everything else is resolved per client by `useCardTexts.ts`: `collectVisibleCardIds` for white ids, the current `blackCard.id` for black, both through `POST /api/cards/resolve` (which queries one table per call, hence the split). `useLobby` swaps the result in as `reactive.cardTexts` and overlays `blackCard.text` via `withResolvedBlackText`, so **no component needed changing** — they still read `cardTexts[id]?.text` and `blackCard.text`.
 - **Legacy doc support is deliberate, not vestigial.** Docs created before this change embedded texts under `cardTexts` and chunked `cardTexts_0…N` keys. `mergeCardTextKeys()` in `app/utils/cardTexts.ts` is the single reader for those keys, `readBlackPicks` falls back to the `pick` values inside them, and `withResolvedBlackText` prefers an embedded text when present — so a game in flight across a deploy keeps working. That shared reader also exists because three hand-rolled copies of the merge once hid replenished cards from `UserHand` while the judging table looked fine.
@@ -167,4 +167,4 @@ The project migrated off Appwrite to Postgres, but the **`$id` wire format is st
 
 Genuinely dead Appwrite naming has been removed (`app/utils/resolveId.ts`). A stale "Appwrite Registry" comment in `useLobby.ts` still labels what is now Postgres-backed discovery.
 
-`AGENTS.md` is the tracked copy of this document; `CLAUDE.md` is the same content with a different header and is gitignored (line 27), so it stays local per-developer. If you keep both, change them together.
+`AGENTS.md` is the only copy of this guide. `CLAUDE.md` holds just `@AGENTS.md`, which makes Claude Code load this file, so edit this file and keep local notes in `CLAUDE.local.md` (gitignored).
