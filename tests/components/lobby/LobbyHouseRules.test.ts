@@ -38,6 +38,13 @@ describe("LobbyHouseRules", () => {
     expect(vals).toEqual(["8", "10", "≤ 2", "lobby.rules.draw_auto"]);
   });
 
+  it("shows Blank cards: On only when the rule is enabled", () => {
+    expect(mk().text()).not.toContain("lobby.rules.blank_cards");
+    const w = mk({ settings: { ...settings, blankCards: true } });
+    const stat = w.findAll(".lhr-stat").find((s) => s.text().includes("lobby.rules.blank_cards"));
+    expect(stat!.get(".lhr-stat-val").text()).toBe("lobby.rules.on");
+  });
+
   it("flags a password but not privacy when only the password is set", () => {
     const w = mk();
     expect(w.find(".lhr-flag--password").exists()).toBe(true);

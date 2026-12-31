@@ -29,6 +29,7 @@ function makeStubDoc(): LobbyDocResult {
     getSettings: () => ydoc.getMap("settings"),
     getGameState: () => ydoc.getMap("gameState"),
     getSubmissions: () => ydoc.getMap("submissions"),
+    getCustomCards: () => ydoc.getMap("customCards"),
     getCards: () => ydoc.getMap("cards"),
     getHands: () => ydoc.getMap("hands"),
     getPlayers: () => ydoc.getMap("players"),
@@ -92,5 +93,34 @@ describe("useLobbyReactive cards", () => {
     expect(reactive.cards.value?.whiteDeck).toEqual(["white-1", "white-2"]);
     expect(reactive.cards.value?.discardWhite).toEqual(["white-3"]);
     expect(reactive.cards.value?.discardBlack).toEqual(["black-9"]);
+  });
+});
+
+describe("useLobbyReactive blank cards", () => {
+  it("defaults settings.blankCards to false when the key is missing", () => {
+    const stub = makeStubDoc();
+    const reactive = useLobbyReactive(stub);
+    expect(reactive.settings.value?.blankCards).toBe(false);
+  });
+
+  it("reads settings.blankCards when set", () => {
+    const stub = makeStubDoc();
+    stub.getSettings().set("blankCards", true);
+    const reactive = useLobbyReactive(stub);
+    expect(reactive.settings.value?.blankCards).toBe(true);
+  });
+
+  it("exposes customCards and skips malformed entries", () => {
+    const stub = makeStubDoc();
+    const reactive = useLobbyReactive(stub);
+    const map = stub.getCustomCards();
+    map.set(
+      "custom:a",
+      JSON.stringify({ text: "My own card", authorId: "p1" }),
+    );
+    map.set("custom:bad", "not-json{{");
+    expect(reactive.customCards.value).toEqual({
+      "custom:a": { text: "My own card", authorId: "p1" },
+    });
   });
 });

@@ -74,6 +74,9 @@ type TestGameState = {
   round: number;
   blackCard?: { id: string; text: string; pick: number } | null;
   blackSkipUsed?: boolean;
+  judgeId?: string | null;
+  submissions?: Record<string, string[]>;
+  promptSerial?: number;
 };
 const gameState = ref<TestGameState>({
   phase: "judging",
@@ -84,6 +87,7 @@ const gameState = ref<TestGameState>({
 // Controllable so the judge-only skip control can be exercised.
 const isJudgeRef = ref(false);
 const isHostRef = ref(true);
+const settingsRef = ref<Record<string, unknown>>({});
 
 vi.mock("~/composables/useLobby", () => ({
   useLobby: () => ({
@@ -101,7 +105,7 @@ vi.mock("~/composables/useLobby", () => ({
       mySubmission: computed(() => null),
       leaderboard: computed(() => []),
       cardTexts: computed(() => ({})),
-      settings: computed(() => ({})),
+      settings: computed(() => settingsRef.value),
       chat: computed(() => []),
     },
   }),
@@ -124,6 +128,7 @@ vi.unmock("vue");
 
 import GameBoard from "~/components/game/GameBoard.vue";
 import { useUserStore } from "~/stores/userStore";
+import { useBlankCard, type BlankCardApi } from "~/composables/useBlankCard";
 
 const GLOBAL_STUBS = {
   GameChatOverlay: true,
@@ -555,5 +560,99 @@ describe("GameBoard.vue — compact layout", () => {
     await w.get(".esc-remove").trigger("click");
     expect(removePlayerMock).toHaveBeenCalledWith("l1", sam);
     w.unmount();
+  });
+});
+
+describe("GameBoard.vue — blank card submit", () => {
+  let wrapper: ReturnType<typeof mount> | null = null;
+  let blank: BlankCardApi | null = null;
+
+  // Stands in for the hand: writes on the blank card, then plays it.
+  const stubs = {
+    ...GLOBAL_STUBS,
+    GameTable: {
+      emits: ["select-cards"],
+      setup(_: unknown, { emit }: { emit: (e: string, ids: string[]) => void }) {
+        blank = useBlankCard();
+        return {
+          playBlank: () => {
+            blank!.commit("my joke");
+            emit("select-cards", [blank!.draft.value!.id]);
+          },
+          playNormal: () => emit("select-cards", ["w-1"]),
+        };
+      },
+      template:
+        "<div><button class=\"play-blank\" @click=\"playBlank\" /><button class=\"play-normal\" @click=\"playNormal\" /></div>",
+    },
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    (useUserStore() as any).user = { $id: "p1", id: "p1" };
+    vi.clearAllMocks();
+    isJudgeRef.value = false;
+    isHostRef.value = true;
+    compactFlag.value = false;
+    touchTabletFlag.value = false;
+    settingsRef.value = { blankCards: true };
+    gameState.value = {
+      phase: "submitting",
+      roundWinner: null,
+      round: 1,
+      judgeId: "judge",
+      submissions: {},
+      promptSerial: 1,
+      blackCard: { id: "b-1", text: "A prompt", pick: 1 },
+    };
+    engineMock.playCard.mockReturnValue({ success: true } as any);
+    blank = null;
+  });
+
+  afterEach(() => {
+    wrapper?.unmount();
+    wrapper = null;
+    settingsRef.value = {};
+    engineMock.playCard.mockReset();
+  });
+
+  const mountBoard = () =>
+    mount(GameBoard, {
+      props: { lobby: { $id: "lobby1", code: "ABCD" } as any, players: [] },
+      global: { stubs },
+    });
+
+  it("provides the blank card api to the table", () => {
+    wrapper = mountBoard();
+    expect(blank).not.toBeNull();
+    expect(blank!.enabled.value).toBe(true);
+  });
+
+  it("passes the written text to playCard, then resets the draft", async () => {
+    wrapper = mountBoard();
+    await wrapper.find(".play-blank").trigger("click");
+
+    expect(engineMock.playCard).toHaveBeenCalledTimes(1);
+    const [ids, pid, custom] = engineMock.playCard.mock.calls[0] as unknown[];
+    const id = (ids as string[])[0]!;
+    expect(id.startsWith("custom:")).toBe(true);
+    expect(pid).toBeUndefined();
+    expect(custom).toEqual({ id, text: "my joke" });
+    expect(blank!.draft.value).toBeNull();
+  });
+
+  it("keeps the draft when the play fails", async () => {
+    engineMock.playCard.mockReturnValue({ success: false, reason: "x" } as any);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    wrapper = mountBoard();
+    await wrapper.find(".play-blank").trigger("click");
+    expect(blank!.draft.value?.text).toBe("my joke");
+    err.mockRestore();
+  });
+
+  it("plays a normal card with no custom argument", async () => {
+    wrapper = mountBoard();
+    await wrapper.find(".play-normal").trigger("click");
+    expect(engineMock.playCard).toHaveBeenCalledWith(["w-1"]);
   });
 });

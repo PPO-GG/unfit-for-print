@@ -267,6 +267,23 @@ describe("POST /api/game/record-round", () => {
     expect((await readBlack(black)).played).toBe(1);
   });
 
+  it("ignores custom ids in played and won ids", async () => {
+    const custom = `custom:${crypto.randomUUID()}`;
+    await (await handler())(
+      mockEvent({
+        lobbyId,
+        blackCardId: black,
+        playedWhiteIds: [whiteA, custom],
+        wonWhiteIds: [custom, whiteA],
+      }),
+    );
+
+    const a = await readWhite(whiteA);
+    expect(a.played).toBe(1);
+    expect(a.won).toBe(1);
+    expect((await readBlack(black)).played).toBe(1);
+  });
+
   it("rejects a caller who is not a player in the lobby", async () => {
     const [outsider] = await db
       .insert(users)

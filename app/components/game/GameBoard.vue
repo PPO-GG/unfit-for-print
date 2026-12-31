@@ -26,6 +26,8 @@ import CornerControls from "~/components/game/CornerControls.vue";
 import GameEscMenu, { type EscMenuPlayerAction } from "~/components/game/GameEscMenu.vue";
 import GameChatOverlay from "~/components/game/GameChatOverlay.vue";
 import { gsap } from "gsap";
+import { provideBlankCard } from "~/composables/useBlankCard";
+import BlankCardWriter from "~/components/game/BlankCardWriter.vue";
 
 const { t } = useI18n();
 const props = defineProps<{ lobby: Lobby; players: Player[] }>();
@@ -60,6 +62,20 @@ const { playSfx } = useSfx();
 const userStore = useUserStore();
 const myId = userStore.user?.id ?? "";
 const { notify } = useNotifications();
+
+// The blank card draft, shared with the hand and the writer below.
+const blank = provideBlankCard({
+  settings: lobbyReactive.settings,
+  gameState: state,
+  myId,
+  // A getter: isParticipant is declared further down.
+  isParticipant: () => isParticipant.value,
+});
+// The hand shows the written draft through the same texts as every card.
+const handCardTexts = computed(() => ({
+  ...cardTexts.value,
+  ...blank.draftTexts.value,
+}));
 
 // ── TTS (read-aloud broadcast) ──────────────────────────────────
 const userPrefs = useUserPrefsStore();
@@ -248,8 +264,12 @@ const revealedCards = computed<Record<string, boolean>>(() => {
 });
 
 function handleCardSubmit(cardIds: string[]) {
-  const result = engine.playCard(cardIds);
-  if (!result.success) {
+  const custom = blank.customFor(cardIds);
+  const result = custom
+    ? engine.playCard(cardIds, undefined, custom)
+    : engine.playCard(cardIds);
+  if (result.success) blank.reset();
+  else {
     console.error("Failed to play card:", result.reason);
     notify({
       title: t("game.play_card_failed"),
@@ -558,6 +578,10 @@ function handleNextRound() {
     <!-- Ambient floating particles -->
     <div v-if="!isCompactGame" class="ambient-particles" aria-hidden="true" />
 
+    <!-- One writer for both layouts: only one of them is ever mounted, and
+         the writer teleports to the body either way. -->
+    <BlankCardWriter />
+
     <!-- FPS-style Chat Overlay (desktop only) -->
     <GameChatOverlay v-if="!isCompactGame" ref="gameChatRef" />
 
@@ -607,7 +631,7 @@ function handleNextRound() {
         :is-spectator="isSpectator"
         :players="props.players"
         :judge-id="judgeId"
-        :card-texts="cardTexts"
+        :card-texts="handCardTexts"
         :effective-round-winner="effectiveRoundWinner"
         :confirmed-round-winner="confirmedRoundWinner"
         :winner-selected="winnerSelected"
@@ -715,7 +739,7 @@ function handleNextRound() {
           :scores="state?.scores || {}"
           :judge-id="judgeId"
           :reading-aloud="readingAloud"
-          :card-texts="cardTexts"
+          :card-texts="handCardTexts"
           :draw-slots="drawCount"
           @select-cards="handleCardSubmit"
           @convert-to-player="convertToPlayer"

@@ -87,6 +87,10 @@
               <span class="lre-switch-text"><span class="lre-switch-label">{{ t("lobby.editor.manual_draw") }}</span><span class="lre-switch-sub">{{ t("lobby.editor.manual_draw_sub") }}</span></span>
               <span class="lre-switch" :class="{ 'lre-switch--on': settings.manualDraw }" aria-hidden="true" />
             </button>
+            <button type="button" role="switch" class="lre-switch-row" :aria-checked="settings.blankCards" :disabled="!isHost" @click="isHost && update('blankCards', !settings.blankCards)">
+              <span class="lre-switch-text"><span class="lre-switch-label">{{ t("lobby.editor.blank_cards") }}</span><span class="lre-switch-sub">{{ t("lobby.editor.blank_cards_sub") }}</span></span>
+              <span class="lre-switch" :class="{ 'lre-switch--on': settings.blankCards }" aria-hidden="true" />
+            </button>
           </section>
 
           <!-- ── Packs ─────────────────────────────────────────── -->

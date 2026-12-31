@@ -30,6 +30,7 @@ import type { PlayerPayload } from "~/composables/useLobbyMutations";
 import { mergeCardTextKeys } from "~/utils/cardTexts";
 import { readChunkedArray } from "~/utils/chunkedDocValue";
 import { mergeSubmissions } from "~/utils/submissions";
+import { parseCustomCards } from "~/utils/customCards";
 import { readKickedAt } from "~/utils/kickedPlayers";
 
 // ─── Helper: Observe a Y.Map and expose its contents as a reactive ref ──────
@@ -234,6 +235,7 @@ export interface LobbySettings {
   lobbyName: string;
   roundEndCountdownDuration: number;
   manualDraw: boolean;
+  blankCards: boolean;
 }
 
 function parseSettings(raw: Record<string, any>): LobbySettings {
@@ -247,6 +249,7 @@ function parseSettings(raw: Record<string, any>): LobbySettings {
     lobbyName: raw.lobbyName ?? "",
     roundEndCountdownDuration: raw.roundEndCountdownDuration ?? 5,
     manualDraw: raw.manualDraw ?? false,
+    blankCards: raw.blankCards ?? false,
   };
 }
 
@@ -359,6 +362,11 @@ export function useLobbyReactive(lobbyDoc: LobbyDocResult) {
     if (!perPlayer || Object.keys(perPlayer).length === 0) return gs;
     return { ...gs, submissions: { ...gs.submissions, ...perPlayer } };
   });
+  const customCards = useYMapReactive(
+    lobbyDoc,
+    lobbyDoc.getCustomCards,
+    parseCustomCards,
+  );
   const cards = useYMapReactive(lobbyDoc, lobbyDoc.getCards, parseCards);
   const players = useYMapReactive(lobbyDoc, lobbyDoc.getPlayers, parsePlayers);
   const hands = useYMapReactive(lobbyDoc, lobbyDoc.getHands, parseHands);
@@ -443,6 +451,7 @@ export function useLobbyReactive(lobbyDoc: LobbyDocResult) {
     meta,
     settings,
     gameState,
+    customCards,
     cards,
     hands,
     players,
