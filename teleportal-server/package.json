@@ -12,8 +12,8 @@
     "crossws": "^0.4.10",
     "dotenv": "^17.4.2",
     "teleportal": "0.0.7",
-    "unstorage": "latest",
-    "ws": "^8.21.1",
+    "unstorage": "^1.17.5",
+    "ws": "^8.23.0",
     "y-protocols": "^1.0.7",
     "yjs": "^13.6.31"
   },
