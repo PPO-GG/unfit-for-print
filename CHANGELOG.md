@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.37.0](https://github.com/PPO-GG/unfit-for-print/compare/v3.36.2...v3.37.0) (2026-12-31)
+
+
+### ✨ Features
+
+* **web:** blank write-your-own cards house rule ([#217](https://github.com/PPO-GG/unfit-for-print/issues/217)) ([bf1c4f9](https://github.com/PPO-GG/unfit-for-print/commit/bf1c4f9815678af9cef3e7116d233031743b173f))
+
+
+### 🐛 Bug Fixes
+
+* **deps:** clear open Dependabot alerts ([#218](https://github.com/PPO-GG/unfit-for-print/issues/218)) ([626e701](https://github.com/PPO-GG/unfit-for-print/commit/626e7012aab5c39f8bcbb843f211de32a7a76305))
+* **deps:** clear open Dependabot alerts ([#221](https://github.com/PPO-GG/unfit-for-print/issues/221)) ([2f35963](https://github.com/PPO-GG/unfit-for-print/commit/2f359633064e0ff8df8a8d501af9c5d2acde0c3c))
+
+
+### 📖 Documentation
+
+* track CLAUDE.md as an import of AGENTS.md ([#220](https://github.com/PPO-GG/unfit-for-print/issues/220)) ([e3353e2](https://github.com/PPO-GG/unfit-for-print/commit/e3353e2735b2b564dd4180ee25997e76305fd28a))
+
 ## [3.36.2](https://github.com/PPO-GG/unfit-for-print/compare/v3.36.1...v3.36.2) (2026-11-18)
 
 
