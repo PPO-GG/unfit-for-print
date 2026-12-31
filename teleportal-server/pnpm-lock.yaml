@@ -18,11 +18,11 @@ importers:
         specifier: 0.0.7
         version: 0.0.7(crossws@0.4.10)(unstorage@1.17.5)
       unstorage:
-        specifier: latest
+        specifier: ^1.17.5
         version: 1.17.5
       ws:
-        specifier: ^8.21.1
-        version: 8.21.1
+        specifier: ^8.23.0
+        version: 8.23.4
       y-protocols:
         specifier: ^1.0.7
         version: 1.0.7(yjs@13.6.31)
@@ -408,8 +408,8 @@ packages:
       uploadthing:
         optional: true
 
-  ws@8.21.1:
-    resolution: {integrity: sha512-+0NTnW77fFN/DjQi6k/Sq/Yvk4Sgajw7urW8V+asjXnRgDs9gyGkdb7EzgfhA4goXsRIZKE28fzIXBHEzhuiWw==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -656,7 +656,7 @@ snapshots:
       ofetch: 1.5.1
       ufo: 1.6.4
 
-  ws@8.21.1: {}
+  ws@8.23.4: {}
 
   y-protocols@1.0.7(yjs@13.6.31):
     dependencies:
