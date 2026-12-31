@@ -33,6 +33,28 @@ describe("POST /api/cards/resolve", () => {
     await expect(handler(mockEvent({ ids: tooMany }))).rejects.toMatchObject({ statusCode: 400 });
   });
 
+  it("drops custom ids and still returns real rows", async () => {
+    const [a] = await insertCards(whiteCards, { text: "Card A", pack: "Base" });
+    const ids = [a.id, `custom:${crypto.randomUUID()}`, "blank:slot"];
+
+    globalThis.readBody = async () => ({ ids });
+    const result = await handler(mockEvent({ ids }));
+
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe(a.id);
+  });
+
+  it("drops custom ids for black cards too", async () => {
+    const [blk] = await insertCards(blackCards, { text: "Why? ___", pack: "Base", pick: 1 });
+    const ids = [blk.id, `custom:${crypto.randomUUID()}`, "blank:slot"];
+
+    globalThis.readBody = async () => ({ ids, type: "black" });
+    const result = await handler(mockEvent({ ids, type: "black" }));
+
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe(blk.id);
+  });
+
   it("defaults to white cards when type is omitted, with no pick field", async () => {
     const [a] = await insertCards(whiteCards, { text: "Card A", pack: "Base" });
 

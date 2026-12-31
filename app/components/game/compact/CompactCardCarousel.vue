@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import type { CardTexts } from "~/types/gamecards";
+import BlankHandCard from "~/components/game/BlankHandCard.vue";
+import { useBlankCard } from "~/composables/useBlankCard";
+import { BLANK_SLOT_ID, withoutCustomIds } from "~/utils/customCards";
 
 interface Slide {
   key: string;
@@ -57,9 +60,38 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
+// Only the player's live hand gets the Blank cards rule's blank, not the
+// read-only carousel of what they already played.
+const blank = useBlankCard();
+const withBlank = computed(
+  () => !!blank && props.mode === "select" && props.interactive,
+);
+// A custom id other than this round's blank is a leftover from an old client.
+const handCards = computed(() =>
+  withBlank.value && blank
+    ? blank.handWithBlank(withoutCustomIds(props.cards))
+    : props.cards,
+);
+const draftText = computed(() => blank?.draft.value?.text);
+function isBlankCard(id: string): boolean {
+  return withBlank.value && (id === BLANK_SLOT_ID || (!!id && id === blank?.draft.value?.id));
+}
+
+// Committing a draft selects it; dropping or replacing it deselects the old
+// id. The layout owns the selection (and the pick limit), so this emits.
+if (blank) {
+  watch(blank.draft, (next, prev) => {
+    if (!withBlank.value) return;
+    if (prev && prev.id !== next?.id && props.selected.includes(prev.id)) {
+      emit("select", prev.id);
+    }
+    if (next && !props.selected.includes(next.id)) emit("select", next.id);
+  });
+}
+
 const slides = computed<Slide[]>(() =>
   props.mode === "select"
-    ? props.cards.map((id) => {
+    ? handCards.value.map((id) => {
         const order = props.selected.indexOf(id) + 1;
         return {
           key: id,
@@ -95,7 +127,9 @@ const dotKeys = computed(() => [
 function onTap(slide: Slide) {
   if (!props.interactive) return;
   if (props.mode === "select") {
-    emit("select", slide.key);
+    // An unselected blank, empty or written, opens the writer instead.
+    if (blank && isBlankCard(slide.key) && slide.order === 0) blank.open();
+    else emit("select", slide.key);
   } else if (slide.faceDown) {
     emit("reveal", slide.playerId!);
   } else {
@@ -146,19 +180,27 @@ function onScroll() {
         @keydown.enter.self.prevent="onTap(slide)"
       >
         <div class="compact-slide-stack">
-          <WhiteCard
-            v-for="cardId in slide.cardIds"
-            :key="cardId"
-            class="compact-slide-card"
-            :class="{ 'is-loading': !slide.faceDown && !cardTexts[cardId]?.text }"
-            :card-id="cardId"
-            :text="cardTexts[cardId]?.text"
-            :card-pack="cardTexts[cardId]?.pack"
-            :flipped="slide.faceDown"
-            :flat="mode === 'select'"
-            :disable-hover="true"
-            :scale="scale"
-          />
+          <template v-for="cardId in slide.cardIds" :key="cardId">
+            <BlankHandCard
+              v-if="isBlankCard(cardId)"
+              class="compact-slide-card"
+              :text="draftText"
+              :selected="slide.ringed"
+              :scale="scale"
+            />
+            <WhiteCard
+              v-else
+              class="compact-slide-card"
+              :class="{ 'is-loading': !slide.faceDown && !cardTexts[cardId]?.text }"
+              :card-id="cardId"
+              :text="cardTexts[cardId]?.text"
+              :card-pack="cardTexts[cardId]?.pack"
+              :flipped="slide.faceDown"
+              :flat="mode === 'select'"
+              :disable-hover="true"
+              :scale="scale"
+            />
+          </template>
         </div>
         <span v-if="showOrder && slide.order > 0" class="compact-slide-badge">
           {{ slide.order }}

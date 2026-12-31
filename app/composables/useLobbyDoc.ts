@@ -35,6 +35,7 @@ export const DOC_KEYS = {
   SETTINGS: "settings",
   GAME_STATE: "gameState",
   SUBMISSIONS: "submissions",
+  CUSTOM_CARDS: "customCards",
   CARDS: "cards",
   HANDS: "hands",
   PLAYERS: "players",
@@ -100,6 +101,9 @@ export interface LobbyDocResult {
    *  simultaneous submissions from overwriting each other. See
    *  ~/utils/submissions.ts. */
   getSubmissions: () => Y.Map<any>;
+  /** Y.Map("customCards") — custom:<uuid> → JSON {text, authorId}. Round-scoped
+   *  text of blank cards; see ~/utils/customCards.ts. */
+  getCustomCards: () => Y.Map<any>;
   /** Y.Map("cards") — whiteDeck, blackDeck, discardWhite, discardBlack, blackPicks */
   getCards: () => Y.Map<any>;
   /** Y.Map("hands") — playerId → CardId[] (JSON strings) */
@@ -192,6 +196,7 @@ export function useLobbyDoc(): LobbyDocResult {
   const getSettings = () => requireDoc().getMap(DOC_KEYS.SETTINGS);
   const getGameState = () => requireDoc().getMap(DOC_KEYS.GAME_STATE);
   const getSubmissions = () => requireDoc().getMap(DOC_KEYS.SUBMISSIONS);
+  const getCustomCards = () => requireDoc().getMap(DOC_KEYS.CUSTOM_CARDS);
   const getCards = () => requireDoc().getMap(DOC_KEYS.CARDS);
   const getHands = () => requireDoc().getMap(DOC_KEYS.HANDS);
   const getPlayers = () => requireDoc().getMap(DOC_KEYS.PLAYERS);
@@ -442,6 +447,7 @@ export function useLobbyDoc(): LobbyDocResult {
     getSettings,
     getGameState,
     getSubmissions,
+    getCustomCards,
     getCards,
     getHands,
     getPlayers,

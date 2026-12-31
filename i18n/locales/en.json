@@ -109,6 +109,12 @@
   "game.flick_to_play": "Flick to Play",
   "game.draw_slot": "Draw",
   "game.draw_slot_aria": "Draw cards from the deck",
+  "game.blank.placeholder": "Write your answer",
+  "game.blank.ok": "OK",
+  "game.blank.cancel": "Cancel",
+  "game.blank.left": "{n} characters left",
+  "game.blank.hint": "Write your own",
+  "game.blank.no_markup": "Do not use HTML tags.",
   "game.deck_draw_aria": "Draw {count} card from the deck | Draw {count} cards from the deck",
   "game.play_cards": "PLAY",
   "game.selecting": "{count}/{total}",
@@ -361,6 +367,8 @@
   "lobby.editor.password_sub": "Players enter it before joining",
   "lobby.editor.manual_draw": "Manual card draw",
   "lobby.editor.manual_draw_sub": "Players click the deck to draw each round",
+  "lobby.editor.blank_cards": "Blank cards",
+  "lobby.editor.blank_cards_sub": "Each player gets one blank card each round. Write your own answer on it.",
   "lobby.editor.tally": "{packs} / {total} packs · {white} answers · {black} prompts",
   "lobby.editor.filter_all": "All",
   "lobby.editor.filter_selected": "Selected",
@@ -381,6 +389,8 @@
   "lobby.rules.draw": "Card draw",
   "lobby.rules.draw_auto": "Auto",
   "lobby.rules.draw_manual": "Manual",
+  "lobby.rules.blank_cards": "Blank cards",
+  "lobby.rules.on": "On",
   "lobby.rules.password": "Password",
   "lobby.rules.private": "Private",
   "lobby.rules.pack_tally": "{packs} packs · {white} answers · {black} prompts",
@@ -522,5 +532,6 @@
   "lobby.remove_confirm_title": "Remove {name}?",
   "lobby.remove_confirm_body": "They are sent back to the main menu.",
   "lobby.remove_player": "Remove",
-  "lobby.remove_cancel": "Keep them"
+  "lobby.remove_cancel": "Keep them",
+  "admin.reports.player_written": "Player-written"
 }

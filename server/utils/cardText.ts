@@ -14,32 +14,4 @@
  * opens a real tag counts as markup.
  */
 
-/** Matches CardSubmissionForm.vue's `:maxlength="200"`. */
-export const CARD_TEXT_MAX_LENGTH = 200;
-
-const MARKUP = /<[a-z!/?]/i;
-const CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g;
-
-export type CardTextResult =
-  | { ok: true; text: string }
-  | { ok: false; reason: string };
-
-export function validateCardText(input: unknown): CardTextResult {
-  if (typeof input !== "string") {
-    return { ok: false, reason: "text is required" };
-  }
-
-  const text = input.replace(CONTROL_CHARS, "").trim();
-
-  if (!text) {
-    return { ok: false, reason: "text is required" };
-  }
-  if (text.length > CARD_TEXT_MAX_LENGTH) {
-    return { ok: false, reason: `text must be ${CARD_TEXT_MAX_LENGTH} characters or fewer` };
-  }
-  if (MARKUP.test(text)) {
-    return { ok: false, reason: "text may not contain HTML" };
-  }
-
-  return { ok: true, text };
-}
+export * from "#shared/cardText";

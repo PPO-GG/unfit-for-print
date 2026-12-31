@@ -106,6 +106,17 @@
             </p>
           </div>
 
+          <!-- Blank cards toggle -->
+          <div class="field-group field-inline">
+            <UCheckbox
+              v-model="localSettings.blankCards"
+              :label="t('lobby.editor.blank_cards')"
+            />
+            <p class="field-hint">
+              {{ t('lobby.editor.blank_cards_sub') }}
+            </p>
+          </div>
+
           <!-- Card packs -->
           <div class="field-group">
             <label class="field-label">{{
@@ -267,6 +278,7 @@ const saveSettings = () => {
       cardPacks: localSettings.value.cardPacks,
       isPrivate: localSettings.value.isPrivate,
       manualDraw: localSettings.value.manualDraw,
+      blankCards: localSettings.value.blankCards,
       lobbyName: localSettings.value.lobbyName,
     });
     emit("update:settings", localSettings.value);
@@ -292,12 +304,13 @@ const readOnlyMap = {
   maxPick: t("game.settings.max_pick"),
   isPrivate: t("game.settings.is_private"),
   manualDraw: t("game.settings.manual_draw", "Manual Card Draw"),
+  blankCards: t("lobby.editor.blank_cards"),
   cardPacks: t("game.settings.card_packs"),
 };
 
 const formatValue = (key: keyof LobbySettings) => {
   const value = props.settings[key];
-  if (key === "manualDraw" || key === "isPrivate") return value ? "YES" : "NO";
+  if (key === "manualDraw" || key === "blankCards" || key === "isPrivate") return value ? "YES" : "NO";
   if (key === "maxPick")
     return t("game.settings.up_to_pick_n", { n: value || 3 });
   if (key === "cardPacks" && Array.isArray(value)) {

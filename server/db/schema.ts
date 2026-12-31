@@ -181,8 +181,12 @@ export const submissions = pgTable("submissions", {
 
 export const reports = pgTable("reports", {
   id: uuid("id").primaryKey().defaultRandom(),
-  cardId: uuid("card_id").notNull(),
-  cardType: text("card_type", { enum: ["white", "black"] }).notNull(),
+  // Null for a player-written card: it has no row to point at.
+  cardId: uuid("card_id"),
+  cardType: text("card_type", { enum: ["white", "black", "custom"] }).notNull(),
+  // The only place written text is ever stored; no author id on purpose.
+  customText: text("custom_text"),
+  lobbyCode: text("lobby_code"),
   reason: text("reason").notNull(),
   reportedBy: uuid("reported_by")
     .notNull()

@@ -56,4 +56,22 @@ describe("ReportCard", () => {
       }),
     );
   });
+
+  it("files a custom report with its text and lobby code, and no card id", async () => {
+    const wrapper = mount(ReportCard, {
+      props: { cardType: "custom", customText: "Written live", lobbyCode: "ABCD" },
+      global: { stubs },
+    });
+    expect(wrapper.text()).not.toContain("Wrong pick count");
+    await wrapper.findAll("button").find((b) => b.text() === "Submit Report")!.trigger("click");
+
+    const [, opts] = fetchMock.mock.calls[0];
+    expect(opts.body).toEqual({
+      cardType: "custom",
+      customText: "Written live",
+      lobbyCode: "ABCD",
+      reason: expect.any(String),
+    });
+    expect(opts.body).not.toHaveProperty("cardId");
+  });
 });
